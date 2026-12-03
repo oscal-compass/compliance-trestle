@@ -33,4 +33,14 @@ ignore:
           Accepted risk pending upstream fix.
         expires: 2026-08-07T00:00:00.000Z
         created: 2026-05-07T00:00:00.000Z
+  'SNYK-PYTHON-PYYAML-23352466':
+    - '*':
+        reason: >
+          Medium severity inefficient algorithmic complexity issue in
+          pyyaml@6.0.4, a transitive dependency (via python-frontmatter).
+          6.0.4 is the latest release and Snyk reports no upgrade or patch
+          available. Accepted risk, within the 90 day window for medium
+          severity issues, pending an upstream fix.
+        expires: 2027-03-03T00:00:00.000Z
+        created: 2026-12-03T00:00:00.000Z
 patch: {}
