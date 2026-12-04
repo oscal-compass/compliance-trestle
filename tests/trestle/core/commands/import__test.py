@@ -23,6 +23,7 @@ import string
 import sys
 import tempfile
 from json.decoder import JSONDecodeError
+from unittest.mock import Mock
 
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -45,16 +46,17 @@ from trestle.oscal.mapping import MappingCollection
 from trestle.oscal.profile import Modify, Profile, SetParameters
 
 
-def test_import_cmd(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
+@pytest.mark.parametrize('name_suffix', ['', '#notes'])
+def test_import_cmd(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, name_suffix: str) -> None:
     """Happy path test at the cli level."""
     # 1. Input file, profile:
     rand_str = ''.join(secrets.choice(string.ascii_letters) for x in range(16))
-    profile_file = f'{tmp_trestle_dir.parent}/{rand_str}.json'
+    profile_file = f'{tmp_trestle_dir.parent}/{rand_str}{name_suffix}.json'
     profile_data = generators.generate_sample_model(trestle.oscal.profile.Profile)
     profile_data.oscal_write(pathlib.Path(profile_file))
     # 2. Input file, target:
     rand_str = ''.join(secrets.choice(string.ascii_letters) for x in range(16))
-    catalog_file = f'{tmp_trestle_dir.parent}/{rand_str}.json'
+    catalog_file = f'{tmp_trestle_dir.parent}/{rand_str}{name_suffix}.json'
     catalog_data = generators.generate_sample_model(Catalog)
     catalog_data.oscal_write(pathlib.Path(catalog_file))
     # Test 1
@@ -398,6 +400,27 @@ def test_import_from_url(tmp_trestle_dir: pathlib.Path) -> None:
     catalog_data = Catalog.oscal_read(test_catalog)
 
     assert ModelUtils.models_are_equivalent(catalog_data, imported_catalog)
+
+
+@pytest.mark.parametrize('scheme', ['https', 'sftp'])
+@pytest.mark.parametrize('extension', ['json', 'yaml'])
+@pytest.mark.parametrize('suffix', ['', '?download=1', '#catalog', '?download=1#catalog'])
+def test_import_remote_url_suffix(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, scheme: str, extension: str, suffix: str
+) -> None:
+    """Infer the format from the URL path while passing the complete URL to the fetcher."""
+    uri = f'{scheme}://example.com/catalog.{extension}{suffix}'
+    catalog = Catalog.oscal_read(test_utils.JSON_TEST_DATA_PATH / 'minimal_catalog.json')
+    fetcher = Mock()
+    fetcher.get_oscal.return_value = (catalog, 'catalog')
+    get_fetcher = Mock(return_value=fetcher)
+    monkeypatch.setattr(importcmd.cache.FetcherFactory, 'get_fetcher', get_fetcher)
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'import', '-f', uri, '-o', 'imported'])
+
+    assert Trestle().run() == 0
+    get_fetcher.assert_called_once_with(tmp_trestle_dir, uri, allow_external=True)
+    imported_path = tmp_trestle_dir / 'catalogs' / 'imported' / f'catalog.{extension}'
+    assert ModelUtils.models_are_equivalent(catalog, Catalog.oscal_read(imported_path))
 
 
 def test_import_from_nist(tmp_trestle_dir: pathlib.Path) -> None:
