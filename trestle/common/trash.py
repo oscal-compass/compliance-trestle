@@ -17,7 +17,7 @@
 
 import pathlib
 from shutil import copyfile
-from typing import List, Optional
+from typing import Optional
 
 from trestle.common import file_utils
 
@@ -105,11 +105,9 @@ def to_origin_dir_path(trash_dir_path: pathlib.Path) -> pathlib.Path:
 
     relative_path = trash_dir_path.relative_to(str(trash_root))
 
-    origin_path_parts: List[str] = []
-    for item in relative_path.parts:
-        origin_path_parts.append(item.removesuffix(TRESTLE_TRASH_DIR_EXT))
-
-    origin_relative_path = pathlib.Path('/'.join(origin_path_parts))
+    origin_relative_path = relative_path
+    if relative_path.parts:
+        origin_relative_path = relative_path.with_name(relative_path.name.removesuffix(TRESTLE_TRASH_DIR_EXT))
     origin_path = trestle_root / origin_relative_path
     return origin_path
 
@@ -210,7 +208,7 @@ def recover_dir(dest_dir_path: pathlib.Path, delete_trash: bool = False) -> None
         if item_path.is_file():
             recover_file(to_origin_file_path(item_path), delete_trash)
         elif item_path.is_dir():
-            recover_dir(to_origin_dir_path(item_path), delete_trash)
+            recover_dir(dest_dir_path / item_path.name.removesuffix(TRESTLE_TRASH_DIR_EXT), delete_trash)
 
     if delete_trash:
         trash_dir_path.rmdir()

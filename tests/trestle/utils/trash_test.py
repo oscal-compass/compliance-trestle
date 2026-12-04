@@ -183,6 +183,34 @@ def test_to_origin_dir_path_trailing_marker(tmp_path: pathlib.Path) -> None:
     assert bk_dir.resolve() == origin_dir.resolve()
 
 
+@pytest.mark.parametrize(
+    'parent_name',
+    [
+        'alpha',
+        f'alpha{trash.TRESTLE_TRASH_DIR_EXT}beta',
+        f'alpha{trash.TRESTLE_TRASH_DIR_EXT}',
+        f'alpha{trash.TRESTLE_TRASH_DIR_EXT * 2}',
+        f'alpha{trash.TRESTLE_TRASH_DIR_EXT}/middle{trash.TRESTLE_TRASH_DIR_EXT}',
+    ],
+)
+@pytest.mark.parametrize('delete_trash', [False, True])
+def test_recover_dir_preserves_parent_names(tmp_path: pathlib.Path, parent_name: str, delete_trash: bool) -> None:
+    """Recover stored contents without interpreting parent names as trash markers."""
+    test_utils.ensure_trestle_config_dir(tmp_path)
+    data_dir = tmp_path / parent_name / f'child{trash.TRESTLE_TRASH_DIR_EXT}'
+    data_dir.mkdir(parents=True)
+    readme_file = data_dir / 'readme.txt'
+    readme_file.write_bytes(b'original contents')
+
+    trash.store_dir(data_dir, delete_source=True)
+    assert not data_dir.exists()
+
+    trash.recover_dir(data_dir, delete_trash=delete_trash)
+
+    assert readme_file.read_bytes() == b'original contents'
+    assert trash.to_trash_dir_path(data_dir).exists() == (not delete_trash)
+
+
 def test_to_origin_file_path_with_bk_in_name(tmp_path: pathlib.Path) -> None:
     """Test to_origin_file_path handles file names containing .bk."""
     test_utils.ensure_trestle_config_dir(tmp_path)
@@ -433,7 +461,8 @@ def test_recover_dir_not_in_trash(tmp_path: pathlib.Path) -> None:
         trash.recover_dir(tmp_path / 'missing_dir')
 
 
-def test_recover_dir_with_subdirectory(tmp_path: pathlib.Path) -> None:
+@pytest.mark.parametrize('child_name', ['child', f'child{trash.TRESTLE_TRASH_DIR_EXT}'])
+def test_recover_dir_with_subdirectory(tmp_path: pathlib.Path, child_name: str) -> None:
     """Test recover_dir recurses when the trash dir contains a subdirectory entry.
 
     store_dir never creates the trash dir for the directory passed to it, only
@@ -442,7 +471,7 @@ def test_recover_dir_with_subdirectory(tmp_path: pathlib.Path) -> None:
     We build the layout directly using the public path helpers.
     """
     test_utils.ensure_trestle_config_dir(tmp_path)
-    child_dir = tmp_path / 'data' / 'child'
+    child_dir = tmp_path / 'data' / child_name
     grandchild_dir = child_dir / 'grandchild'
 
     # Build: _trash/.../child__bk/grandchild__bk/  (subdir entry — triggers recursion)
