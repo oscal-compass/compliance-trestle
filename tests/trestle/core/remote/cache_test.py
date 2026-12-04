@@ -170,6 +170,27 @@ def test_fetcher_get_raw_fails_single_read_attempt(tmp_trestle_dir: pathlib.Path
     assert call_count == 1
 
 
+@pytest.mark.parametrize(
+    'name', ['catalog with spaces.json', 'catalog%20literal.json', 'caf\u00e9.json', 'catalog#part.json']
+)
+@pytest.mark.parametrize('use_uri', [False, True])
+def test_local_fetcher_encoded_names(tmp_trestle_dir: pathlib.Path, name: str, use_uri: bool) -> None:
+    """Decode file URI names once while preserving native filesystem paths."""
+    document = tmp_trestle_dir / name
+    document.write_text('{"hello": "world"}', encoding=const.FILE_ENCODING)
+    uri = document.as_uri() if use_uri else str(document)
+    fetcher = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, uri)
+    assert fetcher.get_raw() == {'hello': 'world'}
+
+
+def test_local_file_uri_outside_workspace_rejected(tmp_trestle_dir: pathlib.Path) -> None:
+    """Decoding a file URI must not bypass the workspace boundary."""
+    outside = tmp_trestle_dir.parent / 'outside catalog.json'
+    outside.write_text('{"hello": "world"}', encoding=const.FILE_ENCODING)
+    with pytest.raises(TrestleError, match='outside the trestle workspace'):
+        cache.FetcherFactory.get_fetcher(tmp_trestle_dir, outside.as_uri())
+
+
 def test_local_fetcher_relative(tmp_trestle_dir: pathlib.Path) -> None:
     """Test the local fetcher for an object with an aboslute path."""
     fetcher, catalog_data = get_catalog_fetcher(tmp_trestle_dir, False, True)
@@ -184,6 +205,8 @@ def test_local_fetcher_relative(tmp_trestle_dir: pathlib.Path) -> None:
         '//attacker.example.com/share/catalog.json',
         r'\/attacker.example.com/share/catalog.json',
         'file:////attacker.example.com/share/catalog.json',
+        'file:///%2Fattacker.invalid/share/catalog.json',
+        'file:///%5C%5Cattacker.invalid/share/catalog.json',
     ],
 )
 def test_unc_paths_rejected(tmp_trestle_dir: pathlib.Path, uri: str) -> None:
