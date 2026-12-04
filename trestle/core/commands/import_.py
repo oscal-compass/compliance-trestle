@@ -18,6 +18,7 @@
 import argparse
 import logging
 import pathlib
+from urllib import parse
 
 from trestle.common import const, file_utils, log
 from trestle.common.err import TrestleError, TrestleRootError, handle_generic_command_exception
@@ -63,7 +64,10 @@ class ImportCmd(CommandPlusDocs):
                     f'Imported file {input_uri} cannot be from current trestle project. Use duplicate instead.'
                 )
 
-            content_type = FileContentType.to_content_type('.' + input_uri.split('.')[-1])
+            input_path = (
+                parse.urlparse(input_uri).path if input_uri.startswith((const.HTTPS_URI, const.SFTP_URI)) else input_uri
+            )
+            content_type = FileContentType.to_content_type('.' + input_path.split('.')[-1])
 
             fetcher = cache.FetcherFactory.get_fetcher(trestle_root, str(input_uri), allow_external=True)
 
