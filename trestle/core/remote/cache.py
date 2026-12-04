@@ -220,7 +220,7 @@ class LocalFetcher(FetcherBase):
         # Handle as file:/// form
         if is_file_uri:
             # strip off entire header including /
-            uri = uri[len(const.FILE_URI) :]
+            uri = parse.unquote(uri[len(const.FILE_URI) :])
 
             # if it has a drive letter don't add / to front
             uri = uri if re.match(const.WINDOWS_DRIVE_LETTER_REGEX, uri) else '/' + uri
