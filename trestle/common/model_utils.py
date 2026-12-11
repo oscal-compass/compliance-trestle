@@ -1349,7 +1349,7 @@ class ModelUtils:
 
     @staticmethod
     def _update_new_uuid_refs(object_of_interest: Any, uuid_lut: Dict[str, str]) -> Tuple[Any, int]:
-        """Update all refs to uuids that were changed."""
+        """Update refs to changed UUIDs using a lookup with lowercase UUID keys."""
         n_refs_updated = 0
         if isinstance(object_of_interest, BaseModel):
             fields = getattr(object_of_interest, const.FIELDS_SET, None)
@@ -1369,21 +1369,15 @@ class ModelUtils:
         elif type(object_of_interest) is dict:
             new_dict = {}
             for key, value in object_of_interest.items():
-                if isinstance(value, str):
-                    if value in uuid_lut:
-                        new_dict[key] = uuid_lut[value]
-                        n_refs_updated += 1
-                    else:
-                        new_dict[key] = value
-                else:
-                    new_value, n_new_updates = ModelUtils._update_new_uuid_refs(value, uuid_lut)
-                    n_refs_updated += n_new_updates
-                    new_dict[key] = new_value
+                new_value, n_new_updates = ModelUtils._update_new_uuid_refs(value, uuid_lut)
+                n_refs_updated += n_new_updates
+                new_dict[key] = new_value
             object_of_interest = new_dict
         elif isinstance(object_of_interest, str):
-            if object_of_interest in uuid_lut:
+            reference_uuid = object_of_interest.lower()
+            if reference_uuid in uuid_lut:
                 n_refs_updated += 1
-                object_of_interest = uuid_lut[object_of_interest]
+                object_of_interest = uuid_lut[reference_uuid]
         return object_of_interest, n_refs_updated
 
     @staticmethod
@@ -1393,7 +1387,8 @@ class ModelUtils:
         Find all dicts with key == 'uuid' and replace the value with a new uuid4.
         Build a corresponding lookup table as you go, of old:new uuid values.
         Then make a second pass through the object and replace all string values
-        present in the lookup table with the new value.
+        matching a UUID in the lookup table, ignoring case, with the new value.
+        Keys in the returned lookup table retain their original spelling.
 
         Args:
             object_of_interest: pydantic.BaseModel, list, dict or str will be updated
@@ -1404,7 +1399,10 @@ class ModelUtils:
             A count of the number of refs that were updated
         """
         new_object, uuid_lut = ModelUtils._regenerate_uuids_in_place(object_of_interest, {})
-        new_object, n_refs_updated = ModelUtils._update_new_uuid_refs(new_object, uuid_lut)
+        reference_lut = {
+            old_uuid.lower(): new_uuid for old_uuid, new_uuid in uuid_lut.items() if isinstance(old_uuid, str)
+        }
+        new_object, n_refs_updated = ModelUtils._update_new_uuid_refs(new_object, reference_lut)
         return new_object, uuid_lut, n_refs_updated
 
     @staticmethod
