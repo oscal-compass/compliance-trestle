@@ -21,6 +21,7 @@ Allows for using URI's to reference external directories and then expand.
 
 import datetime
 import getpass
+import hashlib
 import logging
 import os
 import pathlib
@@ -91,6 +92,15 @@ class FetcherBase(ABC):
     def _in_cache(self) -> bool:
         """Return whether object is present in the cache or not."""
         return self._cached_object_path.exists()
+
+    def _remote_cache_path(self, parsed_uri: parse.ParseResult) -> pathlib.Path:
+        """Key remote entries by request URI, excluding fragments and avoiding legacy collisions."""
+        request_uri = parse.urldefrag(self._uri).url
+        cache_key = hashlib.sha256(request_uri.encode('utf-8')).hexdigest()
+        cache_path = self._trestle_cache_path / '.remote' / cache_key / pathlib.Path(parsed_uri.path).name
+        PathSecurityValidator.validate_cache_path(cache_path, self._trestle_cache_path)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        return cache_path
 
     def _is_stale(self) -> bool:
         # Either cache empty or cached item is too old
@@ -357,21 +367,7 @@ class HTTPSFetcher(FetcherBase):
         # Validate the URL path to prevent path traversal attacks
         PathSecurityValidator.validate_url_path_for_cache(u.path)
 
-        https_cached_dir = self._trestle_cache_path / u.hostname
-
-        # Skip any number of back- or forward slashes preceding the URI path
-        match = re.search('[^/\\\\]', u.path)
-        if match:
-            path_parent = pathlib.Path(u.path[match.span()[0] :]).parent
-        else:
-            path_parent = pathlib.Path('.')
-
-        https_cached_dir = https_cached_dir / path_parent
-        https_cached_dir.mkdir(parents=True, exist_ok=True)
-        self._cached_object_path = https_cached_dir / pathlib.Path(pathlib.Path(u.path).name)
-
-        # Validate that the resolved cache path stays within the cache directory (defense in depth)
-        PathSecurityValidator.validate_cache_path(self._cached_object_path, self._trestle_cache_path)
+        self._cached_object_path = self._remote_cache_path(u)
 
     def _do_fetch(self) -> None:
         # Re-validate URL before fetch to prevent DNS rebinding attacks
@@ -485,21 +481,7 @@ class SFTPFetcher(FetcherBase):
         # Validate the URL path to prevent path traversal attacks
         PathSecurityValidator.validate_url_path_for_cache(u.path)
 
-        sftp_cached_dir = self._trestle_cache_path / u.hostname
-
-        # Skip any number of back- or forward slashes preceding the URL path
-        match = re.search('[^/\\\\]', u.path)
-        if match:
-            path_parent = pathlib.Path(u.path[match.span()[0] :]).parent
-        else:
-            path_parent = pathlib.Path('.')
-
-        sftp_cached_dir = sftp_cached_dir / path_parent
-        sftp_cached_dir.mkdir(parents=True, exist_ok=True)
-        self._cached_object_path = sftp_cached_dir / pathlib.Path(pathlib.Path(u.path).name)
-
-        # Validate that the resolved cache path stays within the cache directory (defense in depth)
-        PathSecurityValidator.validate_cache_path(self._cached_object_path, self._trestle_cache_path)
+        self._cached_object_path = self._remote_cache_path(u)
 
     def _do_fetch(self) -> None:
         """Fetch remote object and update the cache if appropriate and possible to do so.

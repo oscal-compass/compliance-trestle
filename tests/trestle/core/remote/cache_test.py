@@ -17,6 +17,7 @@
 
 import datetime
 import getpass
+import json
 import pathlib
 import random
 import secrets
@@ -289,6 +290,68 @@ def test_https_fetcher_rejects_oversized_response(
     assert not fetcher._cached_object_path.exists()
 
 
+@pytest.mark.usefixtures('mock_public_dns')
+@pytest.mark.parametrize(
+    'second_uri',
+    [
+        'https://example.com/catalog.json?revision=two',
+        'https://example.com/catalog.json',
+        'https://example.com:8443/catalog.json?revision=one',
+        'https://example.com/catalog.json?revision=one&other=value',
+    ],
+)
+def test_https_cache_distinguishes_request_uris(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, second_uri: str
+) -> None:
+    """Different requests must not read or overwrite each other's cached response."""
+    calls: List[str] = []
+
+    def get(url: str, **kwargs) -> _HTTPSResponse:
+        calls.append(url)
+        return _HTTPSResponse(200, [json.dumps({'uri': url}).encode()])
+
+    monkeypatch.setattr(cache.requests, 'get', get)
+    first_uri = 'https://example.com/catalog.json?revision=one'
+    first = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, first_uri)
+    second = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, second_uri)
+
+    assert first.get_raw() == {'uri': first_uri}
+    assert second.get_raw() == {'uri': second_uri}
+    assert first.get_cached_path() != second.get_cached_path()
+    assert cache.FetcherFactory.get_fetcher(tmp_trestle_dir, first_uri).get_raw() == {'uri': first_uri}
+    assert calls == [first_uri, second_uri]
+
+
+@pytest.mark.usefixtures('mock_public_dns')
+def test_https_cache_reuses_uri_ignoring_fragment(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
+    """Fragments do not affect HTTP responses and should share the cached document."""
+    calls: List[str] = []
+
+    def get(url: str, **kwargs) -> _HTTPSResponse:
+        calls.append(url)
+        return _HTTPSResponse(200, [b'{}'])
+
+    monkeypatch.setattr(cache.requests, 'get', get)
+    uri = 'https://example.com/catalog.json?revision=one'
+    first = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, uri)
+    second = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, f'{uri}#catalog')
+    assert first.get_cached_path() == second.get_cached_path()
+    assert calls == [uri]
+
+
+@pytest.mark.usefixtures('mock_public_dns')
+def test_https_cache_does_not_reuse_ambiguous_legacy_entry(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch
+) -> None:
+    """A legacy cache entry may have come from a different query or port."""
+    legacy = tmp_trestle_dir / const.TRESTLE_CACHE_DIR / 'example.com' / 'catalog.json'
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text('{"revision": "wrong"}', encoding=const.FILE_ENCODING)
+    monkeypatch.setattr(cache.requests, 'get', lambda *args, **kwargs: _HTTPSResponse(200, [b'{"revision": "right"}']))
+    fetcher = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, 'https://example.com/catalog.json')
+    assert fetcher.get_raw() == {'revision': 'right'}
+
+
 def test_https_fetcher_streams_limited_response(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
     """A bounded HTTPS response should be atomically stored in the cache."""
     response = _HTTPSResponse(200, [b'{}'])
@@ -300,6 +363,44 @@ def test_https_fetcher_streams_limited_response(tmp_trestle_dir: pathlib.Path, m
 
     assert cached_path.read_bytes() == b'{}'
     assert response.closed
+
+
+@pytest.mark.usefixtures('mock_public_dns')
+@pytest.mark.parametrize('first_scheme, second_port', [('https', 22), ('sftp', 2222)])
+def test_remote_cache_separates_protocols_and_sftp_ports(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, first_scheme: str, second_port: int
+) -> None:
+    """HTTPS and SFTP endpoints must not share responses just because their paths match."""
+    monkeypatch.delenv('SSH_KEY', raising=False)
+    monkeypatch.setattr(cache.requests, 'get', lambda *args, **kwargs: _HTTPSResponse(200, [b'{"transport": "https"}']))
+
+    class SFTPClient:
+        """In-memory SSH/SFTP transport with a response that identifies its port."""
+
+        def load_system_host_keys(self) -> None:
+            pass
+
+        def connect(self, *args, port: int, **kwargs) -> None:
+            self.content = json.dumps({'transport': 'sftp', 'port': port}).encode()
+
+        def open_sftp(self) -> 'SFTPClient':
+            return self
+
+        def stat(self, remotepath: str) -> SimpleNamespace:
+            return SimpleNamespace(st_size=len(self.content))
+
+        def get(self, remotepath: str, localpath: str, callback=None) -> None:
+            pathlib.Path(localpath).write_bytes(self.content)
+            callback(len(self.content), len(self.content))
+
+    monkeypatch.setattr(cache.paramiko, 'SSHClient', SFTPClient)
+    first = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, f'{first_scheme}://example.com/catalog.json')
+    second = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, f'sftp://example.com:{second_port}/catalog.json')
+    expected_first = {'transport': 'https'} if first_scheme == 'https' else {'transport': 'sftp', 'port': 22}
+    assert first.get_raw() == expected_first
+    assert second.get_raw() == {'transport': 'sftp', 'port': second_port}
+    assert first.get_cached_path() != second.get_cached_path()
+    assert first.get_raw() == expected_first
 
 
 def test_remote_fetchers_apply_default_size_limit(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
