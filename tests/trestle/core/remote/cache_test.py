@@ -374,6 +374,15 @@ def test_remote_cache_separates_protocols_and_sftp_ports(
     """HTTPS and SFTP endpoints must not share responses just because their paths match."""
     monkeypatch.delenv('SSH_KEY', raising=False)
     monkeypatch.setattr(cache.requests, 'get', lambda *args, **kwargs: _HTTPSResponse(200, [b'{"transport": "https"}']))
+    pinned_socket = object()
+    connections: List[Tuple[str, int]] = []
+
+    def create_connection(address: Tuple[str, int], timeout: float) -> object:
+        assert timeout == 30
+        connections.append(address)
+        return pinned_socket
+
+    monkeypatch.setattr(cache.socket, 'create_connection', create_connection)
 
     class SFTPClient:
         """In-memory SSH/SFTP transport with a response that identifies its port."""
@@ -381,7 +390,8 @@ def test_remote_cache_separates_protocols_and_sftp_ports(
         def load_system_host_keys(self) -> None:
             pass
 
-        def connect(self, *args, port: int, **kwargs) -> None:
+        def connect(self, *args, port: int, sock: object, **kwargs) -> None:
+            assert sock is pinned_socket
             self.content = json.dumps({'transport': 'sftp', 'port': port}).encode()
 
         def open_sftp(self) -> 'SFTPClient':
@@ -402,6 +412,8 @@ def test_remote_cache_separates_protocols_and_sftp_ports(
     assert second.get_raw() == {'transport': 'sftp', 'port': second_port}
     assert first.get_cached_path() != second.get_cached_path()
     assert first.get_raw() == expected_first
+    expected_ports = [22, second_port] if first_scheme == 'sftp' else [second_port]
+    assert connections == [('93.184.216.34', port) for port in expected_ports]
 
 
 def test_remote_fetchers_apply_default_size_limit(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
