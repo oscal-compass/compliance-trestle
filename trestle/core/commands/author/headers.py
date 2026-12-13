@@ -19,7 +19,7 @@ import argparse
 import logging
 import pathlib
 import re
-from typing import Any, Dict, List
+from typing import Dict, List
 
 import trestle.core.commands.author.consts as author_const
 from trestle.common import const, file_utils
@@ -180,7 +180,7 @@ class Headers(AuthorCommonCommand):
         ignore: str,
     ) -> bool:
         """Validate a directory within the trestle workspace."""
-        all_versioned_templates: Dict[str, Any] = {}
+        all_versioned_templates: Dict[str, Dict[str, pathlib.Path]] = {}
         instance_version = template_version
         instance_file_names: List[pathlib.Path] = []
         # Fetch all instances versions and build dictionary of required template files
@@ -284,7 +284,10 @@ class Headers(AuthorCommonCommand):
         return True
 
     def _update_templates(
-        self, all_versioned_templates: Dict[str, Dict[str, str]], templates: List[str], instance_version: str
+        self,
+        all_versioned_templates: Dict[str, Dict[str, pathlib.Path]],
+        templates: List[pathlib.Path],
+        instance_version: str,
     ) -> None:
         all_versioned_templates[instance_version] = {}
         all_drawio_templates = list(filter(lambda p: p.suffix == const.DRAWIO_FILE_EXT, templates))

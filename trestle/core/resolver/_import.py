@@ -22,6 +22,7 @@ import trestle.common.const as const
 import trestle.oscal.catalog as cat
 import trestle.oscal.profile as prof
 from trestle.common.err import TrestleError
+from trestle.common.list_utils import as_list
 from trestle.core.control_interface import ParameterRep
 from trestle.core.pipeline import Pipeline
 from trestle.core.remote import cache
@@ -44,7 +45,7 @@ class Import(Pipeline.Filter):
         change_prose: bool = False,
         block_adds: bool = False,
         block_params: bool = False,
-        params_format: str = None,
+        params_format: Optional[str] = None,
         param_rep: ParameterRep = ParameterRep.LEAVE_MOUSTACHE,
         resources: Optional[List[Resource]] = None,
         show_value_warnings: bool = False,
@@ -82,10 +83,10 @@ class Import(Pipeline.Filter):
             # https://pages.nist.gov/OSCAL/concepts/processing/profile-resolution/#d2e300-head
             # if href is a local reference, replace it with the actual uri in the resources
             try:
-                resource = [r for r in self._resources if r.uuid == self._import.href[1:]][0]
+                resource = [r for r in as_list(self._resources) if r.uuid == self._import.href[1:]][0]
                 self._import.href = [
                     rlink.href
-                    for rlink in resource.rlinks
+                    for rlink in as_list(resource.rlinks)
                     if rlink.href.endswith('.json') or rlink.href.endswith('.yaml') or rlink.href.endswith('.yml')
                 ][0]
 
@@ -107,6 +108,7 @@ class Import(Pipeline.Filter):
 
     def process(self, _=None) -> Iterator[cat.Catalog]:  # type: ignore
         """Load href for catalog or profile and yield each import as catalog imported by its distinct pipeline."""
+        assert self._import.href
         logger.debug(f'import entering process with href {self._import.href}')
         fetcher = cache.FetcherFactory.get_fetcher(
             self._trestle_root, self._import.href, allow_external=self._allow_external

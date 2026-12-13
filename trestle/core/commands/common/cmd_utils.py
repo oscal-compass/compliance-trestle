@@ -196,7 +196,7 @@ def parse_chain(
             parent_model = ModelUtils.get_singular_alias(full_path_str, relative_path)
             # Does wildcard mean we need to inspect the sub_model to determine what can be split off from it?
             # If it has root it may mean it contains a list of objects and should be split as a list (Pydantic v2 RootModel)
-            if isinstance(sub_model, OscalBaseModel):
+            if model_obj is not None and isinstance(sub_model, OscalBaseModel):
                 root = getattr(sub_model, 'root', None)
                 if root is None or not isinstance(root, list):
                     # Cannot have parts beyond * if it isn't a list

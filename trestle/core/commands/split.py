@@ -18,7 +18,7 @@
 import argparse
 import logging
 import pathlib
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, cast
 
 import trestle.common.log as log
 from trestle.common import const, file_utils, trash
@@ -130,23 +130,22 @@ class SplitCmd(CommandPlusDocs):
             content_type: FileContentType = FileContentType.dir_to_content_type(model_dir)
 
             # determine the file needed for each split path
-            element_paths = elements.split(',')
-            for path in element_paths:
-                element_path = ElementPath(path)
+            for path in elements.split(','):
+                curr_element_path = ElementPath(path)
                 # if element path is relative use directory context to determine absolute path
-                element_path.make_absolute(model_dir, effective_cwd)
-                file_path = element_path.find_last_file_in_path(content_type, model_dir)
+                curr_element_path.make_absolute(model_dir, effective_cwd)
+                file_path = curr_element_path.find_last_file_in_path(content_type, model_dir)
                 # now make the element path relative to the model file to be loaded
-                if file_path is None or element_path.make_relative(file_path.relative_to(model_dir)) != 0:
-                    raise TrestleError(f'Unable to match element path with files in model directory {element_path}')
+                if file_path is None or curr_element_path.make_relative(file_path.relative_to(model_dir)) != 0:
+                    raise TrestleError(
+                        f'Unable to match element path with files in model directory {curr_element_path}'
+                    )
 
-                file_path_list.append((file_path, element_path.to_string()))
+                file_path_list.append((str(file_path), curr_element_path.to_string()))
 
         # match paths to corresponding files since several paths may be split from the same file
         file_path_dict: Dict[str, str] = {}
-        for file_path in file_path_list:
-            key = file_path[0]  # type: ignore
-            path = file_path[1]  # type: ignore
+        for key, path in file_path_list:
             if key not in file_path_dict:
                 file_path_dict[key] = path
             else:
@@ -311,23 +310,32 @@ class SplitCmd(CommandPlusDocs):
 
         # if wildcard is present in the element_path and the next path in the chain has current path as the parent,
         # Then deal with case of list, or split of arbitrary oscalbasemodel
-        if is_parent and element_path.get_last() is not ElementPath.WILDCARD:
-            # create dir for all sub model items
-            sub_models_dir = base_dir / element_path.to_root_path()
-            sub_model_plan = Plan()
-            path_chain_end = cls.split_model_at_path_chain(
-                sub_models,
-                element_paths,
-                sub_models_dir,
-                content_type,
-                cur_path_index + 1,
-                sub_model_plan,
-                True,
-                '',
-                aliases_to_strip,
-            )
-            sub_model_actions = sub_model_plan.get_actions()
-            split_plan.add_actions(sub_model_actions)
+        if is_parent and element_path.get_last() != ElementPath.WILDCARD:
+            if sub_models is None:
+                while (
+                    path_chain_end + 1 < len(element_paths)
+                    and element_paths[path_chain_end + 1].get_parent() == element_paths[path_chain_end]
+                ):
+                    path_chain_end += 1
+            elif not isinstance(sub_models, OscalBaseModel):
+                raise TrestleError(f'Sub-element at {element_path} cannot be split further without wildcard.')
+            else:
+                # create dir for all sub model items
+                sub_models_dir = base_dir / element_path.to_root_path()
+                sub_model_plan = Plan()
+                path_chain_end = cls.split_model_at_path_chain(
+                    sub_models,
+                    element_paths,
+                    sub_models_dir,
+                    content_type,
+                    cur_path_index + 1,
+                    sub_model_plan,
+                    True,
+                    '',
+                    aliases_to_strip,
+                )
+                sub_model_actions = sub_model_plan.get_actions()
+                split_plan.add_actions(sub_model_actions)
         elif element_path.get_last() == ElementPath.WILDCARD:
             # extract sub-models into a dict with appropriate prefix
             sub_model_items: Dict[str, OscalBaseModel] = {}
@@ -352,7 +360,7 @@ class SplitCmd(CommandPlusDocs):
                     sub_root_file_name = cmd_utils.to_model_file_name(sub_model_item, key, content_type)
                     sub_model_plan = Plan()
 
-                    last_one: bool = count == len(sub_model_items)
+                    last_one = count == len(sub_model_items)
                     path_chain_end = cls.split_model_at_path_chain(
                         sub_model_item,
                         element_paths,
@@ -379,7 +387,11 @@ class SplitCmd(CommandPlusDocs):
                 sub_model_file = base_dir / element_path.to_file_path(content_type, root_dir=root_dir)
                 split_plan.add_action(CreatePathAction(sub_model_file))
                 split_plan.add_action(
-                    WriteFileAction(sub_model_file, Element(sub_models, element_path.get_element_name()), content_type)
+                    WriteFileAction(
+                        sub_model_file,
+                        Element(cast(OscalBaseModel, sub_models), element_path.get_element_name()),
+                        content_type,
+                    )
                 )
 
         # Strip the root model and add a WriteAction for the updated model object in the plan
