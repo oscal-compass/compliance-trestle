@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 import pytest
 
 import trestle.core.jinja.tags as tres_jinja
+from trestle.common.err import TrestleError
 from trestle.core.markdown import markdown_const
 
 JINJA_MD = 'jinja_markdown_include'
@@ -99,3 +100,17 @@ def test_jinja_datestamp_invalid(testdata_dir: pathlib.Path) -> None:
     jinja_env = Environment(loader=FileSystemLoader(jinja_md_dir), extensions=[tres_jinja.MDDatestamp])
     with pytest.raises(Exception):
         _ = jinja_env.get_template('MDDatestamp_invalid.jinja.md')
+
+
+def test_mdsection_include_without_loader_raises() -> None:
+    """Test mdsection_include raises TrestleError when Jinja environment has no template loader."""
+    jinja_env = Environment(extensions=[tres_jinja.MDSectionInclude])
+    with pytest.raises(TrestleError, match='Cannot include "a.md": the Jinja environment has no template loader.'):
+        jinja_env.from_string("{% mdsection_include 'a.md' '# Title' %}")
+
+
+def test_md_clean_include_without_loader_raises() -> None:
+    """Test md_clean_include raises TrestleError when Jinja environment has no template loader."""
+    jinja_env = Environment(extensions=[tres_jinja.MDCleanInclude])
+    with pytest.raises(TrestleError, match='Cannot include "a.md": the Jinja environment has no template loader.'):
+        jinja_env.from_string("{% md_clean_include 'a.md' %}")

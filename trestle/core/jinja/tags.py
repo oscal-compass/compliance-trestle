@@ -17,7 +17,7 @@
 
 import logging
 from datetime import date
-from typing import List
+from typing import Any, Dict, List, Optional
 
 import frontmatter
 
@@ -74,7 +74,7 @@ class MDSectionInclude(TrestleJinjaExtension):
         """Ensure enviroment is set and carried into class vars."""
         super().__init__(environment)
 
-    def parse(self, parser):
+    def parse(self, parser: Parser) -> List[nodes.Node]:
         """Execute parsing of md token and return nodes.
 
         Security Note: This method re-parses included markdown content using a
@@ -82,7 +82,7 @@ class MDSectionInclude(TrestleJinjaExtension):
         The sandbox restricts access to unsafe Python attributes, preventing arbitrary
         code execution even if untrusted OSCAL data contains Jinja syntax.
         """
-        kwargs = None
+        kwargs: Optional[Dict[str, Any]] = None
         expected_heading_level = None
         count = 0
         while parser.stream.current.type != lexer.TOKEN_BLOCK_END:
@@ -106,7 +106,12 @@ class MDSectionInclude(TrestleJinjaExtension):
                     kwargs = {}
                 continue
         # Use the established environment to source the file
-        md_content, _, _ = self.environment.loader.get_source(self.environment, markdown_source.value)
+        loader = self.environment.loader
+        if loader is None:
+            raise err.TrestleError(
+                f'Cannot include "{markdown_source.value}": the Jinja environment has no template loader.'
+            )
+        md_content, _, _ = loader.get_source(self.environment, markdown_source.value)
         fm = frontmatter.loads(md_content)
         if not fm.metadata == {}:
             logger.warning('Non zero metadata on MD section include - ignoring')
@@ -148,7 +153,7 @@ class MDCleanInclude(TrestleJinjaExtension):
         """Ensure enviroment is set and carried into class vars."""
         super().__init__(environment)
 
-    def parse(self, parser):
+    def parse(self, parser: Parser) -> List[nodes.Node]:
         """Execute parsing of md token and return nodes.
 
         Security Note: This method re-parses included markdown content using a
@@ -156,7 +161,7 @@ class MDCleanInclude(TrestleJinjaExtension):
         The sandbox restricts access to unsafe Python attributes, preventing arbitrary
         code execution even if untrusted OSCAL data contains Jinja syntax.
         """
-        kwargs = None
+        kwargs: Optional[Dict[str, Any]] = None
         expected_heading_level = None
         count = 0
         while parser.stream.current.type != lexer.TOKEN_BLOCK_END:
@@ -178,7 +183,12 @@ class MDCleanInclude(TrestleJinjaExtension):
                 if parser.stream.look().type == lexer.TOKEN_ASSIGN:
                     kwargs = {}
                 continue
-        md_content, _, _ = self.environment.loader.get_source(self.environment, markdown_source.value)
+        loader = self.environment.loader
+        if loader is None:
+            raise err.TrestleError(
+                f'Cannot include "{markdown_source.value}": the Jinja environment has no template loader.'
+            )
+        md_content, _, _ = loader.get_source(self.environment, markdown_source.value)
         fm = frontmatter.loads(md_content)
         content = fm.content
         content += '\n\n'
@@ -210,13 +220,13 @@ class MDDatestamp(TrestleJinjaExtension):
         """Ensure enviroment is set and carried into class vars."""
         super().__init__(environment)
 
-    def parse(self, parser):
+    def parse(self, parser: Parser) -> List[nodes.Node]:
         """Execute parsing of md token and return nodes.
 
         Security Note: This method re-parses the datestamp using a SandboxedEnvironment
         to prevent potential SSTI attacks, though the risk is minimal for date strings.
         """
-        kwargs = None
+        kwargs: Optional[Dict[str, Any]] = None
         count = 0
         while parser.stream.current.type != lexer.TOKEN_BLOCK_END:
             count = count + 1
