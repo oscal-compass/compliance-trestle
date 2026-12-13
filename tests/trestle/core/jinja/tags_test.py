@@ -18,7 +18,7 @@
 import pathlib
 from datetime import date
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import DictLoader, Environment, FileSystemLoader
 
 import pytest
 
@@ -114,3 +114,12 @@ def test_md_clean_include_without_loader_raises() -> None:
     jinja_env = Environment(extensions=[tres_jinja.MDCleanInclude])
     with pytest.raises(TrestleError, match='Cannot include "a.md": the Jinja environment has no template loader.'):
         jinja_env.from_string("{% md_clean_include 'a.md' %}")
+
+
+def test_mdsection_include_missing_section_with_heading_level() -> None:
+    """Test mdsection_include raises TrestleError when requested section is missing and heading_level is set."""
+    jinja_env = Environment(
+        loader=DictLoader({'a.md': '# Existing Section\nSection body.\n'}), extensions=[tres_jinja.MDSectionInclude]
+    )
+    with pytest.raises(TrestleError, match='Unable to retrieve section "# Missing Section"'):
+        jinja_env.from_string("{% mdsection_include 'a.md' '# Missing Section' heading_level=2 %}")

@@ -117,6 +117,10 @@ class MDSectionInclude(TrestleJinjaExtension):
             logger.warning('Non zero metadata on MD section include - ignoring')
         full_md = docs_markdown_node.DocsMarkdownNode.build_tree_from_markdown(fm.content.split('\n'))
         md_section = full_md.get_node_for_key(section_title.value, strict_matching=True)
+        if not md_section:
+            raise err.TrestleError(
+                f'Unable to retrieve section "{section_title.value}"" from {markdown_source.value} jinja template.'
+            )
         # adjust
         if kwargs is not None:
             expected_heading_level = kwargs.get('heading_level')
@@ -125,10 +129,6 @@ class MDSectionInclude(TrestleJinjaExtension):
             delta = int(expected_heading_level) - level
             if not delta == 0:
                 md_section.change_header_level_by(delta)
-        if not md_section:
-            raise err.TrestleError(
-                f'Unable to retrieve section "{section_title.value}"" from {markdown_source.value} jinja template.'
-            )
 
         # SECURITY FIX: Use sandboxed environment for re-parsing to prevent SSTI
         # Create a sandboxed environment if the current one isn't already sandboxed
