@@ -32,6 +32,7 @@ from trestle.common import const, str_utils, trash
 from trestle.common.err import TrestleError
 from trestle.common.model_utils import ModelUtils
 from trestle.common.str_utils import AliasMode
+from trestle.core import generators
 from trestle.core.commands.common import cmd_utils
 from trestle.core.commands.merge import MergeCmd
 from trestle.core.commands.split import SplitCmd
@@ -39,6 +40,7 @@ from trestle.core.models.actions import CreatePathAction, WriteFileAction
 from trestle.core.models.elements import Element, ElementPath
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.models.plans import Plan
+from trestle.oscal import assessment_results as ar
 from trestle.oscal import catalog as oscatalog
 from trestle.oscal import common, component
 
@@ -415,6 +417,13 @@ def test_split_model_at_path_chain_failures(tmp_path, simplified_nist_catalog: o
         simplified_nist_catalog, element_paths, catalog_dir, content_type, cur_path_index, split_plan, False, '', None
     )
 
+    p_parent = ElementPath('catalog.groups')
+    p_child = ElementPath('group.controls', parent_path=p_parent)
+    with pytest.raises(TrestleError, match='cannot be split further without wildcard'):
+        SplitCmd.split_model_at_path_chain(
+            simplified_nist_catalog, [p_parent, p_child], catalog_dir, content_type, 0, split_plan, False, '', {}
+        )
+
     # FIXME All tests to strip parts that don't exist will currently pass unless that behavior is changed
     # A key reason to let them pass is when splitting parts from an array of items that may or may not be present
 
@@ -690,3 +699,37 @@ def test_no_file_given(
 
     new_model: oscatalog.Catalog = oscatalog.Catalog.oscal_read(catalog_file)
     assert ModelUtils.models_are_equivalent(orig_model, new_model)
+
+
+def test_split_model_at_path_chain_optional_none_submodel(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test split_model_at_path_chain skips optional None intermediate sub-model in heterogeneous list."""
+    ar_dir = tmp_trestle_dir / 'assessment-results' / 'my_ar'
+    ar_dir.mkdir(parents=True, exist_ok=True)
+
+    res_with_defs = generators.generate_sample_model(ar.Result)
+    local_defs = generators.generate_sample_model(ar.LocalDefinitions1)
+    local_defs.components = [generators.generate_sample_model(common.SystemComponent)]
+    res_with_defs.local_definitions = local_defs
+
+    res_without_defs = generators.generate_sample_model(ar.Result)
+    res_without_defs.local_definitions = None
+
+    assess_results = generators.generate_sample_model(ar.AssessmentResults)
+    assess_results.results = [res_with_defs, res_without_defs]
+
+    element_paths = cmd_utils.parse_element_args(
+        assess_results, ['assessment-results.results.*.local-definitions.components.*']
+    )
+    aliases_to_strip = SplitCmd.find_aliases_to_strip(element_paths)
+    split_plan = Plan()
+
+    chain_end = SplitCmd.split_model_at_path_chain(
+        assess_results, element_paths, ar_dir, FileContentType.JSON, 0, split_plan, False, '', aliases_to_strip
+    )
+    assert chain_end == len(element_paths) - 1
+    split_plan.execute()
+    assert (ar_dir / 'assessment-results/results/00000__result.json').exists()
+    assert (ar_dir / 'assessment-results/results/00001__result.json').exists()
+    assert (
+        ar_dir / 'assessment-results/results/result/local-definitions/components/00000__system-component.json'
+    ).exists()

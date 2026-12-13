@@ -151,6 +151,12 @@ def test_replicate_cmd_failures(testdata_dir, tmp_trestle_dir, regen, monkeypatc
     with pytest.raises(err.TrestleError):
         ReplicateCmd.replicate_object('catalog', args)
 
+    monkeypatch.setattr(
+        'trestle.core.commands.replicate.ModelUtils.load_distributed', lambda *_a, **_kw: (Catalog, 'catalog', None)
+    )
+    with pytest.raises(err.TrestleError, match='Failed to load top-level model'):
+        ReplicateCmd.replicate_object('catalog', args)
+
     monkeypatch.setattr('trestle.core.commands.replicate.ModelUtils.load_distributed', load_distributed_return)
     monkeypatch.setattr('trestle.core.commands.replicate.Plan.rollback', mock_return)
     monkeypatch.setattr('trestle.core.commands.replicate.Plan.execute', execute_trestle_error)

@@ -17,7 +17,7 @@
 
 import functools
 import logging
-from typing import List
+from typing import List, Type
 
 from trestle.core.jinja import filters, tags
 from trestle.core.jinja.base import Extension, TrestleJinjaExtension
@@ -27,9 +27,14 @@ logger = logging.getLogger(__name__)
 
 
 @functools.cache
-def extensions() -> List[Extension]:
+def extensions() -> List[Type[Extension]]:
     """Return list of Jinja extensions packaged with compliance-trestle and included from plugins."""
-    extensions = [tags.MDSectionInclude, tags.MDCleanInclude, tags.MDDatestamp, filters.JinjaSSPFilters]
+    extensions: List[Type[Extension]] = [
+        tags.MDSectionInclude,
+        tags.MDCleanInclude,
+        tags.MDDatestamp,
+        filters.JinjaSSPFilters,
+    ]
     # This block is uncovered as trestle cannot find plugins in it's unit tests - it is the base module.
     for plugin, ext_cls in discovered_plugins('jinja_ext'):  # pragma: nocover
         # add extensions (derived from TrestleJinjaExtension) to extensions list

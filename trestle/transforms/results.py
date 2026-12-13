@@ -17,7 +17,7 @@
 
 import datetime
 import pathlib
-from typing import List
+from typing import Any, Dict, List
 
 import orjson
 from pydantic import Field, RootModel
@@ -46,10 +46,10 @@ class Results(RootModel[List[Result]]):
 
     root: List[Result] = Field(default=[], min_length=1)
 
-    def oscal_dict(self):
+    def oscal_dict(self) -> Dict[str, Any]:
         """Return an 'oscal wrapped' dictionary."""
         class_name = self.__class__.__name__
-        result = {}
+        result: Dict[str, Any] = {}
         # For RootModel, model_dump() returns the root value directly (a list in this case)
         raw_data = self.model_dump(by_alias=True, exclude_none=True, mode='json')
         result[classname_to_alias(class_name, AliasMode.JSON)] = raw_data
@@ -70,7 +70,7 @@ class Results(RootModel[List[Result]]):
         else:
             odict = self.model_dump(by_alias=True, exclude_none=True, mode='json')
 
-        def default_encoder(obj):
+        def default_encoder(obj: Any) -> str:
             if isinstance(obj, datetime.datetime):
                 return robust_datetime_serialization(obj)
             raise TypeError(f'Type {type(obj)} not serializable')

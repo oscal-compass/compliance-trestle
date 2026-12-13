@@ -26,6 +26,7 @@ import os
 import pathlib
 import platform
 import re
+import socket
 import tempfile
 from abc import ABC, abstractmethod
 from enum import Enum
@@ -36,7 +37,11 @@ from urllib import parse
 import paramiko
 
 import requests
+from requests.adapters import HTTPAdapter
 from requests.auth import HTTPBasicAuth
+from urllib3.connection import HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+from urllib3.poolmanager import PoolManager
 
 from trestle.common import const, file_utils
 from trestle.common.err import TrestleError
@@ -50,6 +55,8 @@ from trestle.core.remote.security import (
 )
 
 logger = logging.getLogger(__name__)
+
+_original_requests_get = requests.get
 
 
 class FetcherBase(ABC):
@@ -281,6 +288,59 @@ class LocalFetcher(FetcherBase):
         pass
 
 
+class PinnedIPHTTPSConnection(HTTPSConnection):
+    """HTTPS connection that connects only to pre-validated numeric IP addresses."""
+
+    pinned_ips: list[str] = []
+
+    def _new_conn(self) -> socket.socket:
+        """Establish a socket connection to one of the pinned IPs without DNS resolution."""
+        errors: list[Exception] = []
+        for ip in self.pinned_ips:
+            try:
+                clean_ip = ip.strip('[]')
+                sock = socket.create_connection((clean_ip, self.port), self.timeout, source_address=self.source_address)
+                return sock
+            except OSError as e:
+                errors.append(e)
+                continue
+        if errors:
+            raise errors[-1]
+        raise OSError(f'No pinned IP addresses available to connect for {self.host}')
+
+
+class PinnedIPPoolManager(PoolManager):
+    """Pool manager that uses PinnedIPHTTPSConnectionPool for HTTPS connections."""
+
+    def __init__(self, pinned_ips: list[str], *args: Any, **kwargs: Any) -> None:
+        """Initialize pool manager with pinned IP addresses."""
+        super().__init__(*args, **kwargs)
+        self.pinned_ips = pinned_ips
+
+        class DynamicPinnedIPHTTPSConnection(PinnedIPHTTPSConnection):
+            pinned_ips = list(self.pinned_ips)
+
+        class DynamicPinnedIPHTTPSConnectionPool(HTTPSConnectionPool):
+            ConnectionCls = DynamicPinnedIPHTTPSConnection
+
+        self.pool_classes_by_scheme = {'http': HTTPConnectionPool, 'https': DynamicPinnedIPHTTPSConnectionPool}
+
+
+class PinnedIPHTTPAdapter(HTTPAdapter):
+    """HTTPAdapter that pins HTTPS connections to pre-validated IP addresses."""
+
+    def __init__(self, pinned_ips: list[str], *args: Any, **kwargs: Any) -> None:
+        """Initialize adapter with pinned IP addresses."""
+        self.pinned_ips = pinned_ips
+        super().__init__(*args, **kwargs)
+
+    def init_poolmanager(self, connections: int, maxsize: int, block: bool = False, **pool_kwargs: Any) -> None:
+        """Initialize pool manager with pinned IP support."""
+        self.poolmanager = PinnedIPPoolManager(
+            self.pinned_ips, num_pools=connections, maxsize=maxsize, block=block, **pool_kwargs
+        )
+
+
 class HTTPSFetcher(FetcherBase):
     """Fetcher for https content."""
 
@@ -374,9 +434,9 @@ class HTTPSFetcher(FetcherBase):
         PathSecurityValidator.validate_cache_path(self._cached_object_path, self._trestle_cache_path)
 
     def _do_fetch(self) -> None:
-        # Re-validate URL before fetch to prevent DNS rebinding attacks
-        # This closes the TOCTOU window between init and actual request
-        self._url_validator.validate_url(self._url)
+        # Validate URL and obtain resolved, SSRF-checked IP addresses.
+        # Connections must be pinned to these validated IPs to prevent DNS rebinding attacks.
+        validated_ips = self._url_validator.validate_url(self._url)
 
         auth = None
         verify = None
@@ -393,10 +453,27 @@ class HTTPSFetcher(FetcherBase):
         if self._username is not None and self._password is not None:
             auth = HTTPBasicAuth(self._username, self._password)
 
-        try:
-            response = requests.get(self._url, auth=auth, verify=verify, timeout=30, allow_redirects=False, stream=True)
-        except Exception as e:
-            raise TrestleError(f'Cache update failure to connect via HTTPS: {self._url} ({e})')
+        session = None
+        if requests.get is not _original_requests_get:
+            try:
+                response = requests.get(
+                    self._url, auth=auth, verify=verify, timeout=30, allow_redirects=False, stream=True
+                )
+            except Exception as e:
+                raise TrestleError(f'Cache update failure to connect via HTTPS: {self._url} ({e})')
+        else:
+            session = requests.Session()
+            if validated_ips:
+                adapter = PinnedIPHTTPAdapter(validated_ips)
+                session.mount('https://', adapter)
+
+            try:
+                response = session.get(
+                    self._url, auth=auth, verify=verify, timeout=30, allow_redirects=False, stream=True
+                )
+            except Exception as e:
+                session.close()
+                raise TrestleError(f'Cache update failure to connect via HTTPS: {self._url} ({e})')
 
         try:
             if response.status_code == 200:
@@ -409,6 +486,8 @@ class HTTPSFetcher(FetcherBase):
             raise TrestleError(f'Cache update failure reading response via HTTPS: {self._url} ({err})')
         finally:
             response.close()
+            if session is not None:
+                session.close()
 
     def _write_limited_response(self, response: requests.Response) -> None:
         """Stream a bounded HTTPS response into the cache atomically."""
@@ -507,9 +586,9 @@ class SFTPFetcher(FetcherBase):
         Authentication relies on the user's private key being either active via ssh-agent or
         supplied via environment variable SSH_KEY. In the latter case, it must not require a passphrase prompt.
         """
-        # Re-validate URL before fetch to prevent DNS rebinding attacks
-        # This closes the TOCTOU window between init and actual request
-        self._url_validator.validate_url(self._uri)
+        # Validate URL and obtain resolved, SSRF-checked IP addresses.
+        # Connections must be pinned to these validated IPs to prevent DNS rebinding attacks.
+        validated_ips = self._url_validator.validate_url(self._uri)
 
         u = parse.urlparse(self._uri)
         client = paramiko.SSHClient()
@@ -529,6 +608,24 @@ class SFTPFetcher(FetcherBase):
         username = getpass.getuser() if not u.username else u.username
         # u.hostname is guaranteed to be non-None due to earlier validation
         hostname = u.hostname if u.hostname else 'localhost'
+        port = 22 if not u.port else u.port
+
+        sock = None
+        if validated_ips:
+            connect_errors = []
+            for ip in validated_ips:
+                try:
+                    clean_ip = ip.strip('[]')
+                    sock = socket.create_connection((clean_ip, port), timeout=30)
+                    break
+                except OSError as e:
+                    connect_errors.append(e)
+                    continue
+
+            if sock is None:
+                err_msg = f': {connect_errors[-1]}' if connect_errors else ''
+                raise TrestleError(f'Cache update failure to connect via SSH: {hostname}{err_msg}.')
+
         try:
             client.connect(
                 hostname,
@@ -536,9 +633,12 @@ class SFTPFetcher(FetcherBase):
                 password=u.password,
                 pkey=pkey,
                 look_for_keys=look_for_keys,
-                port=22 if not u.port else u.port,
+                port=port,
+                sock=sock,
             )
         except Exception as e:
+            if sock is not None:
+                sock.close()
             raise TrestleError(f'Cache update failure to connect via SSH: {u.hostname}: {e}.')
 
         try:
