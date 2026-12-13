@@ -25,6 +25,45 @@ from trestle.oscal.catalog import Catalog
 from trestle.oscal.profile import Profile
 
 
+@pytest.mark.parametrize('reference_kind', ['link', 'prose'])
+@pytest.mark.parametrize(
+    'references, expected',
+    [
+        (['abcdef01-2345-1abc-8def-0123456789ab'], set()),
+        (['abcdef01-2345-3abc-8def-0123456789ab'], set()),
+        (['abcdef01-2345-4abc-8def-0123456789ab'], {'abcdef01-2345-4abc-8def-0123456789ab'}),
+        (['abcdef01-2345-5abc-8def-0123456789ab'], {'abcdef01-2345-5abc-8def-0123456789ab'}),
+        (['ABCDEF01-2345-5ABC-8DEF-0123456789AB'], {'ABCDEF01-2345-5ABC-8DEF-0123456789AB'}),
+        (
+            ['abcdef01-2345-4abc-8def-0123456789ab', 'abcdef01-2345-5abc-8def-0123456789ab'],
+            {'abcdef01-2345-4abc-8def-0123456789ab', 'abcdef01-2345-5abc-8def-0123456789ab'},
+        ),
+    ],
+    ids=['v1', 'v3', 'v4', 'v5', 'uppercase', 'mixed'],
+)
+def test_find_uuid_refs_supported_versions(references: list[str], expected: set[str], reference_kind: str) -> None:
+    """Find only supported UUID versions through the public link and Markdown paths."""
+    control = {'id': 'ac-1', 'title': 'Evidence control'}
+    if reference_kind == 'link':
+        control['links'] = [{'href': f'#{reference}', 'rel': 'reference'} for reference in references]
+    else:
+        control['parts'] = [{'name': 'statement', 'prose': ' '.join(f'[evidence](#{ref})' for ref in references)}]
+    catalog = Catalog.model_validate(
+        {
+            'uuid': 'abcdef01-2345-4abc-8def-0123456789ab',
+            'metadata': {
+                'title': 'UUID reference versions',
+                'last-modified': '2026-12-13T00:00:00Z',
+                'version': '1',
+                'oscal-version': OSCAL_VERSION,
+            },
+            'controls': [control],
+        }
+    )
+
+    assert ModelUtils.find_uuid_refs(catalog) == expected
+
+
 @pytest.mark.parametrize('version', [4, 5])
 @pytest.mark.parametrize('reference_kind', ['link', 'prose'])
 def test_profile_resolution_retains_referenced_resource(
