@@ -121,16 +121,20 @@ class URLSecurityValidator:
         self.block_private_ips = block_private_ips
         self.allowed_domains = allowed_domains
 
-    def validate_url(self, url: str) -> None:
-        """Validate a URL for security issues.
+    def validate_url(self, url: str) -> list[str]:
+        """Validate a URL for security issues and return resolved IP addresses.
 
         This method resolves the hostname and validates all resolved IPs to prevent SSRF attacks.
 
-        To mitigate DNS rebinding attacks, this validation is called both at initialization and
-        immediately before each fetch operation, minimizing the TOCTOU window.
+        To mitigate DNS rebinding attacks, callers must pin connections to the returned
+        validated IP addresses rather than allowing the network library to perform an
+        independent DNS resolution.
 
         Args:
             url: The URL to validate
+
+        Returns:
+            List of validated IP address strings resolved for the hostname
 
         Raises:
             TrestleError: If the URL is deemed unsafe
@@ -152,6 +156,7 @@ class URLSecurityValidator:
                 self._check_private_networks(ip_addr, hostname)
 
         self._check_suspicious_ports(parsed, url)
+        return ip_addresses
 
     def _canonicalize_ips(
         self, ip_addr: ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -290,7 +295,7 @@ class URLSecurityValidator:
                     f'Allowed domains: {", ".join(sorted(self.allowed_domains))}'
                 )
 
-    def _resolve_hostname(self, hostname: str) -> list:
+    def _resolve_hostname(self, hostname: str) -> list[str]:
         """Resolve hostname to IP addresses."""
         try:
             addr_info = socket.getaddrinfo(hostname, None)

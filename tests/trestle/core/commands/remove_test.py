@@ -347,3 +347,16 @@ def test_run(tmp_path: pathlib.Path, sample_catalog_missing_roles, monkeypatch: 
 
     actual_catalog = Catalog.oscal_read(catalog_def_file_2)
     assert expected_catalog_no_rp == actual_catalog
+
+
+def test_remove_missing_file(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Remove on a model file that is not on disk returns an error code and reports the new message."""
+    missing_file = tmp_trestle_dir / 'catalogs' / 'missing_model' / 'catalog.json'
+    testargs = ['trestle', 'remove', '-tr', str(tmp_trestle_dir), '-f', str(missing_file), '-e', 'catalog.metadata']
+    monkeypatch.setattr(sys, 'argv', testargs)
+    capsys.readouterr()
+    rc = Trestle().run()
+    assert rc > 0
+    assert 'does not exist or could not be read.' in capsys.readouterr().err

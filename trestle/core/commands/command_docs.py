@@ -73,7 +73,7 @@ class CommandPlusDocs(CommandBase):
     All commands that extend this class will validate the state of trestle workspace.
     """
 
-    def _validate_arguments(self, args: argparse.ArgumentParser) -> int:
+    def _validate_arguments(self, args: argparse.Namespace) -> int:
         """Check trestle-root argument is a valid trestle root directory."""
         beta_validation_result = self._validate_beta_argument(args)
         if beta_validation_result is not None:

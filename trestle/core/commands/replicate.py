@@ -21,6 +21,7 @@ import logging
 from trestle.common import const, file_utils, log
 from trestle.common.err import TrestleError, handle_generic_command_exception
 from trestle.common.model_utils import ModelUtils
+from trestle.core.base_model import OscalBaseModel
 from trestle.core.commands.command_docs import CommandPlusDocs
 from trestle.core.commands.common.return_codes import CmdReturnCodes
 from trestle.core.models.actions import CreatePathAction, WriteFileAction
@@ -86,6 +87,8 @@ class ReplicateCmd(CommandPlusDocs):
 
         # 3 Distributed load from file
         _, model_alias, model_instance = ModelUtils.load_distributed(input_file, trestle_root)
+        if not isinstance(model_instance, OscalBaseModel):
+            raise TrestleError(f'Failed to load top-level model from {input_file}.')
 
         rep_model_path = (
             trestle_root / plural_path / args.output / (model_alias + FileContentType.to_file_extension(content_type))

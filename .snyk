@@ -51,4 +51,13 @@ ignore:
           or patch available. Accepted risk pending an upstream fix.
         expires: 2027-03-08T00:00:00.000Z
         created: 2026-12-08T00:00:00.000Z
+  'SNYK-PYTHON-ORJSON-24223713':
+    - '*':
+        reason: >
+          Critical severity heap-based buffer overflow issue in orjson@3.13.0.
+          3.13.0 is the latest available release and Snyk reports no upgrade
+          or patch available. Accepted risk, with a short expiry so it is
+          re-reviewed promptly, pending an upstream fix.
+        expires: 2027-01-11T00:00:00.000Z
+        created: 2026-12-11T00:00:00.000Z
 patch: {}

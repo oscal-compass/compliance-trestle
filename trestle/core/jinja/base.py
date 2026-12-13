@@ -18,6 +18,7 @@
 from jinja2 import lexer, nodes
 from jinja2.environment import Environment
 from jinja2.ext import Extension
+from jinja2.parser import Parser
 
 
 class TrestleJinjaExtension(Extension):
@@ -30,7 +31,7 @@ class TrestleJinjaExtension(Extension):
         super().__init__(environment)
 
     @staticmethod
-    def parse_expression(parser):
+    def parse_expression(parser: Parser) -> nodes.Expr:
         """Safely parse jinja expression."""
         # Licensed under MIT from:
         # https://github.com/MoritzS/jinja2-django-tags/blob/master/jdj_tags/extensions.py#L424

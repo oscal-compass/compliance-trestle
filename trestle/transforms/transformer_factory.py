@@ -17,7 +17,7 @@
 
 import datetime
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Type
+from typing import Any, Dict, Optional, Type
 
 from trestle.common.err import TrestleError
 from trestle.core.base_model import OscalBaseModel
@@ -28,7 +28,7 @@ class TransformerBase(ABC):
     """Abstract base interface for all transformers."""
 
     # the current time for consistent timestamping
-    _timestamp = None
+    _timestamp: Optional[str] = None
 
     def __init__(self) -> None:
         """Initialize the transformer and set timestamp if not already set."""

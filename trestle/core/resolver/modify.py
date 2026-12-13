@@ -39,7 +39,7 @@ class Modify(Pipeline.Filter):
         change_prose: bool = False,
         block_adds: bool = False,
         block_params: bool = False,
-        params_format: str = None,
+        params_format: Optional[str] = None,
         param_rep: ParameterRep = ParameterRep.LEAVE_MOUSTACHE,
         show_value_warnings: bool = False,
         value_assigned_prefix: Optional[str] = None,
