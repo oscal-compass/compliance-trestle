@@ -15,11 +15,22 @@
 # limitations under the License.
 """Security tests for cache path traversal vulnerabilities."""
 
+import datetime
+import http.server
 import pathlib
 import shutil
 import socket
+import ssl
 import sys
+import threading
 from typing import List, Optional, Tuple
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+
+import paramiko
 
 import pytest
 
@@ -1469,3 +1480,267 @@ class TestExternalLocalFileAccess:
         with pytest.raises(TrestleError) as exc:
             api._fetch_leveraged_ssp(str(secret), allow_external=True)
         assert 'outside the trestle workspace' not in str(exc.value)
+
+
+class TestDNSRebindingSSRFProtection:
+    """Test protection against DNS-rebinding SSRF attacks in remote fetchers (CVE-2026-114512)."""
+
+    def test_validate_url_returns_resolved_ip_list(self) -> None:
+        """validate_url returns the list of validated IP address strings."""
+        validator = URLSecurityValidator()
+        ips = validator.validate_url('https://example.com/catalog.json')
+        assert isinstance(ips, list)
+        assert len(ips) > 0
+        assert all(isinstance(ip, str) for ip in ips)
+
+    def test_https_fetcher_pins_validated_ip_and_avoids_re_resolution(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """HTTPSFetcher connects only to the validated IP, preventing DNS-rebinding SSRF."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+
+        dns_queries: List[str] = []
+
+        def _mock_getaddrinfo(hostname: str, port, *args, **kwargs) -> List:
+            dns_queries.append(hostname)
+            # Both validation resolutions return a safe public IP.
+            # If requests re-resolved at connect time, a rebinding host would return 127.0.0.1.
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port or 443))]
+
+        monkeypatch.setattr(socket, 'getaddrinfo', _mock_getaddrinfo)
+
+        connected_addrs: List[Tuple[str, int]] = []
+
+        def _mock_create_connection(address, timeout=None, **kwargs):
+            connected_addrs.append(address)
+            # Create a mock socket or raise to prevent actual external network traffic
+            raise OSError('Mock connection prevented')
+
+        monkeypatch.setattr(socket, 'create_connection', _mock_create_connection)
+
+        fetcher = HTTPSFetcher(tmp_path, 'https://rebinding.attacker.example/catalog.json')
+        assert len(dns_queries) == 1  # Init validation
+
+        with pytest.raises(TrestleError, match='Cache update failure to connect via HTTPS'):
+            fetcher._do_fetch()
+
+        # Resolution #2 was the pre-fetch validation in _do_fetch()
+        assert len(dns_queries) == 2
+        # The TCP connection was initiated directly to the numeric pinned IP, never re-resolving hostname
+        assert len(connected_addrs) == 1
+        assert connected_addrs[0] == ('93.184.216.34', 443)
+
+    def test_https_fetcher_end_to_end_tls_sni_and_host_header(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """HTTPSFetcher with IP pinning preserves TLS SNI, certificate validation, and Host header."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+
+        # Generate test CA and server certificates for pinned.example.com
+        ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Test CA')])
+        ca_ski = x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())
+        ca_cert = (
+            x509.CertificateBuilder()
+            .subject_name(ca_name)
+            .issuer_name(ca_name)
+            .public_key(ca_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1))
+            .not_valid_after(datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(
+                x509.KeyUsage(
+                    digital_signature=True,
+                    key_cert_sign=True,
+                    crl_sign=True,
+                    content_commitment=False,
+                    key_encipherment=False,
+                    data_encipherment=False,
+                    key_agreement=False,
+                    encipher_only=False,
+                    decipher_only=False,
+                ),
+                critical=True,
+            )
+            .add_extension(ca_ski, critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_ski), critical=False)
+            .sign(ca_key, hashes.SHA256())
+        )
+
+        server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'pinned.example.com')])
+        server_ski = x509.SubjectKeyIdentifier.from_public_key(server_key.public_key())
+        server_cert = (
+            x509.CertificateBuilder()
+            .subject_name(server_name)
+            .issuer_name(ca_name)
+            .public_key(server_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1))
+            .not_valid_after(datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=1))
+            .add_extension(server_ski, critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_ski), critical=False)
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName('pinned.example.com')]), critical=False)
+            .sign(ca_key, hashes.SHA256())
+        )
+
+        ca_file = tmp_path / 'ca.pem'
+        cert_file = tmp_path / 'cert.pem'
+        key_file = tmp_path / 'key.pem'
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+        cert_file.write_bytes(server_cert.public_bytes(serialization.Encoding.PEM))
+        key_file.write_bytes(
+            server_key.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()
+            )
+        )
+
+        received_headers: dict = {}
+
+        class _TestHandler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self) -> None:
+                received_headers['Host'] = self.headers.get('Host')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(b'{"catalog": {"title": "Test Catalog"}}')
+
+            def log_message(self, format, *args) -> None:
+                pass
+
+        server = http.server.HTTPServer(('127.0.0.1', 0), _TestHandler)
+        ssl_ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+
+        ssl_ctx.load_cert_chain(str(cert_file), str(key_file))
+        server.socket = ssl_ctx.wrap_socket(server.socket, server_side=True)
+        port = server.server_port
+
+        server_thread = threading.Thread(target=server.serve_forever)
+        server_thread.daemon = True
+        server_thread.start()
+
+        try:
+            monkeypatch.setenv('REQUESTS_CA_BUNDLE', str(ca_file))
+            # Mock validate_url to simulate validated IP for local test server
+            monkeypatch.setattr(URLSecurityValidator, 'validate_url', lambda self, url: ['127.0.0.1'])
+
+            fetcher = HTTPSFetcher(tmp_path, f'https://pinned.example.com:{port}/catalog.json')
+            fetcher._do_fetch()
+
+            assert fetcher._cached_object_path.exists()
+            assert 'Test Catalog' in fetcher._cached_object_path.read_text()
+            assert received_headers.get('Host') == f'pinned.example.com:{port}'
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_https_fetcher_multiple_pinned_ips_fallback(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """HTTPSFetcher tries multiple pinned IPs in order if the first fails."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+
+        connected_addrs: List[Tuple[str, int]] = []
+
+        def _mock_create_connection(address, timeout=None, **kwargs):
+            connected_addrs.append(address)
+            if address[0] == '198.51.100.1':
+                raise OSError('Connection to primary IP refused')
+            raise OSError('Connection to secondary IP refused')
+
+        monkeypatch.setattr(socket, 'create_connection', _mock_create_connection)
+        monkeypatch.setattr(URLSecurityValidator, 'validate_url', lambda self, url: ['198.51.100.1', '198.51.100.2'])
+
+        fetcher = HTTPSFetcher(tmp_path, 'https://multi.example.com/catalog.json')
+        with pytest.raises(TrestleError, match='Cache update failure to connect via HTTPS'):
+            fetcher._do_fetch()
+
+        assert connected_addrs == [('198.51.100.1', 443), ('198.51.100.2', 443)]
+
+    def test_sftp_fetcher_pins_socket_to_validated_ip(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """SFTPFetcher connects a socket directly to the validated IP and passes it to paramiko."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+
+        connected_addrs: List[Tuple[str, int]] = []
+        mock_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+        def _mock_create_connection(address, timeout=None, **kwargs):
+            connected_addrs.append(address)
+            return mock_sock
+
+        monkeypatch.setattr(socket, 'create_connection', _mock_create_connection)
+        monkeypatch.setattr(URLSecurityValidator, 'validate_url', lambda self, url: ['93.184.216.34'])
+        monkeypatch.setattr(paramiko.SSHClient, 'load_system_host_keys', lambda self: None)
+
+        connect_kwargs: dict = {}
+
+        def _mock_connect(self, hostname, **kwargs):
+            connect_kwargs['hostname'] = hostname
+            connect_kwargs.update(kwargs)
+            raise TrestleError('Stop after connect verification')
+
+        monkeypatch.setattr(paramiko.SSHClient, 'connect', _mock_connect)
+
+        fetcher = SFTPFetcher(tmp_path, 'sftp://user:pass@sftp.example.com:2222/file.json')
+        with pytest.raises(TrestleError, match='Stop after connect verification'):
+            fetcher._do_fetch()
+
+        mock_sock.close()
+
+        assert connected_addrs == [('93.184.216.34', 2222)]
+        assert connect_kwargs.get('hostname') == 'sftp.example.com'
+        assert connect_kwargs.get('sock') is mock_sock
+
+    def test_pinned_connection_empty_ips_raises_oserror(self) -> None:
+        """PinnedIPHTTPSConnection raises OSError when no pinned IPs are available."""
+        from trestle.core.remote.cache import PinnedIPHTTPSConnection
+
+        conn = PinnedIPHTTPSConnection('example.com', 443)
+        conn.pinned_ips = []
+        with pytest.raises(OSError, match='No pinned IP addresses available to connect'):
+            conn._new_conn()
+
+    def test_https_fetcher_with_auth_in_do_fetch(self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """HTTPSFetcher attaches HTTPBasicAuth when username/password are configured."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+        monkeypatch.setenv('TEST_USER', 'myuser')
+        monkeypatch.setenv('TEST_PASS', 'mypass')
+        monkeypatch.setattr(URLSecurityValidator, 'validate_url', lambda self, url: ['93.184.216.34'])
+
+        captured_auth: list = []
+
+        def _mock_get(url: str, **kwargs):
+            captured_auth.append(kwargs.get('auth'))
+            raise TrestleError('Stop after auth check')
+
+        monkeypatch.setattr(cache.requests, 'get', _mock_get)
+
+        fetcher = HTTPSFetcher(tmp_path, 'https://{{TEST_USER}}:{{TEST_PASS}}@example.com/catalog.json')
+        with pytest.raises(TrestleError, match='Stop after auth check'):
+            fetcher._do_fetch()
+
+        assert len(captured_auth) == 1
+        assert captured_auth[0].username == 'myuser'
+        assert captured_auth[0].password == 'mypass'
+
+    def test_https_fetcher_mocked_requests_get_exception_wrapped(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """HTTPSFetcher wraps exceptions from mocked requests.get in TrestleError."""
+        test_utils.ensure_trestle_config_dir(tmp_path)
+        monkeypatch.setattr(URLSecurityValidator, 'validate_url', lambda self, url: ['93.184.216.34'])
+
+        def _mock_get(url: str, **kwargs):
+            raise RuntimeError('Mock network failure')
+
+        monkeypatch.setattr(cache.requests, 'get', _mock_get)
+
+        fetcher = HTTPSFetcher(tmp_path, 'https://example.com/catalog.json')
+        with pytest.raises(
+            TrestleError, match=r'Cache update failure to connect via HTTPS: .* \(Mock network failure\)'
+        ):
+            fetcher._do_fetch()

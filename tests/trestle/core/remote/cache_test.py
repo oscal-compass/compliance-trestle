@@ -20,6 +20,7 @@ import getpass
 import pathlib
 import random
 import secrets
+import socket
 import string
 import time
 from types import SimpleNamespace
@@ -437,6 +438,7 @@ def test_sftp_fetcher_open_fail(tmp_trestle_dir: pathlib.Path, monkeypatch: Monk
     def ssh_connect_mock(*args, **kwargs):
         return
 
+    monkeypatch.setattr(cache.URLSecurityValidator, 'validate_url', lambda self, url: None)
     monkeypatch.setattr(SSHClient, 'open_sftp', ssh_open_happy_mock)
     monkeypatch.setattr(SSHClient, 'connect', ssh_connect_mock)
     uri = 'sftp://username:password@some.host/path/to/file.json'
@@ -507,6 +509,9 @@ def test_sftp_fetcher_connect_fails(tmp_trestle_dir: pathlib.Path, monkeypatch: 
 
     def ssh_urlparse_mock(*args, **kwargs):
         raise err.TrestleError('stuff')
+
+    mock_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    monkeypatch.setattr(socket, 'create_connection', lambda *args, **kwargs: mock_sock)
 
     # Password given:
     uri = 'sftp://username:password@some.host/path/to/file.json'

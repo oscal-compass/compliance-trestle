@@ -70,6 +70,8 @@ class RemoveCmd(CommandPlusDocs):
             parent_model, parent_alias = ModelUtils.get_relative_model_type(relative_path)
 
             parent_object = parent_model.oscal_read(file_path)
+            if parent_object is None:
+                raise err.TrestleError(f'File {file_path} does not exist or could not be read.')
             parent_element = Element(parent_object, parent_alias)
 
             add_plan = Plan()

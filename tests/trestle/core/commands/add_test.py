@@ -15,6 +15,7 @@
 # limitations under the License.
 """Tests for trestle add via its new interface as part of the Create command."""
 
+import argparse
 import os
 import pathlib
 import sys
@@ -160,6 +161,15 @@ def test_add_failure(tmp_path: pathlib.Path, sample_catalog_minimal: Catalog, ke
     element_path = ElementPath('catalog.metadata.bad_path')
     with pytest.raises(err.TrestleError):
         Add.add(element_path, catalog_element, False)
+
+    missing_dir = tmp_path / test_utils.CATALOGS_DIR / 'missing_model'
+    missing_dir.mkdir(parents=True)
+    missing_file = missing_dir / 'catalog.json'
+    args = argparse.Namespace(
+        file=str(missing_file), element='catalog.metadata.roles', trestle_root=tmp_path, include_optional_fields=False
+    )
+    with pytest.raises(err.TrestleError, match='does not exist or could not be read'):
+        Add().add_from_args(args)
 
 
 def test_run_failure(keep_cwd: pathlib.Path, monkeypatch: MonkeyPatch) -> None:

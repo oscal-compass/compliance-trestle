@@ -227,10 +227,10 @@ class Folders(AuthorCommonCommand):
                 versioned_template_dir = None
                 # checks on naming template name out of type header if needed
                 if validate_by_type_field:
-                    template_name = md_api.processor.fetch_value_from_header(
+                    template_type = md_api.processor.fetch_value_from_header(
                         instance_file, author_const.TEMPLATE_TYPE_HEADER
                     )
-                    if template_name is None:
+                    if template_type is None:
                         logger.warning(
                             f'INVALID: Instance file {instance_file_name} does not have'
                             f' {author_const.TEMPLATE_TYPE_HEADER}'
@@ -238,9 +238,9 @@ class Folders(AuthorCommonCommand):
                             ' template type field'
                         )
                         return False
-                    template_name = template_name + '.md'
+                    template_name = f'{template_type}.md'
                 else:
-                    template_name = instance_file_name
+                    template_name = str(instance_file_name)
                 if template_version != '':
                     template_file = self.template_dir / template_name
                     versioned_template_dir = self.template_dir
