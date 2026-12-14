@@ -67,6 +67,34 @@ def get_block_private_ips_config() -> bool:
     return env_value in ('true', '1', 'yes', 'on')
 
 
+def get_allowed_auth_vars_config() -> Set[str]:
+    """Get the set of environment variable names allowed for remote authentication.
+
+    Returns:
+        Set of allowed environment variable names, or empty set if none allowed (default).
+        If set to '*', returns {'*'} indicating all variables are allowed.
+    """
+    env_value = os.environ.get(const.ALLOWED_AUTH_VARS_ENV_VAR)
+    if env_value is None or env_value.strip() == '':
+        return set()
+    if env_value.strip() == '*':
+        return {'*'}
+    return {v.strip() for v in env_value.split(',') if v.strip()}
+
+
+def get_allowed_auth_hosts_config() -> Optional[Set[str]]:
+    """Get the set of hostnames allowed to receive remote authentication credentials.
+
+    Returns:
+        Set of allowed hostnames (lowercase), or None if no host restriction is configured (default).
+        If set to '*', returns None (meaning all non-blocked hosts allowed).
+    """
+    env_value = os.environ.get(const.ALLOWED_AUTH_HOSTS_ENV_VAR)
+    if env_value is None or env_value.strip() == '' or env_value.strip() == '*':
+        return None
+    return {h.strip().lower() for h in env_value.split(',') if h.strip()}
+
+
 logger = logging.getLogger(__name__)
 
 # Always blocked - zero legitimate use for OSCAL fetching
@@ -650,4 +678,65 @@ class PathSecurityValidator:
                 )
 
 
-# Made with Bob
+class CredentialSecurityValidator:
+    """Validates environment variable credentials and destination hosts for remote authentication.
+
+    Prevents untrusted documents from exfiltrating arbitrary environment variables via
+    credential-indirection URLs (e.g. https://{{USER}}:{{PASS}}@attacker.com).
+    """
+
+    def __init__(
+        self, allowed_auth_vars: Optional[Set[str]] = None, allowed_auth_hosts: Optional[Set[str]] = None
+    ) -> None:
+        """Initialize credential security validator.
+
+        Args:
+            allowed_auth_vars: Optional set of allowed environment variable names.
+            allowed_auth_hosts: Optional set of allowed destination hostnames.
+        """
+        self.allowed_auth_vars = get_allowed_auth_vars_config() if allowed_auth_vars is None else allowed_auth_vars
+        self.allowed_auth_hosts = get_allowed_auth_hosts_config() if allowed_auth_hosts is None else allowed_auth_hosts
+
+    def validate_auth_credentials(
+        self, username_var: Optional[str] = None, password_var: Optional[str] = None, hostname: Optional[str] = None
+    ) -> None:
+        """Validate that referenced environment variables and destination host are permitted.
+
+        Args:
+            username_var: Environment variable name for username (if any).
+            password_var: Environment variable name for password (if any).
+            hostname: Target destination hostname (if any).
+
+        Raises:
+            TrestleError: If an environment variable or destination host is not permitted.
+        """
+        if username_var is not None or password_var is not None:
+            if not self.allowed_auth_vars:
+                var_name = username_var or password_var
+                raise TrestleError(
+                    f'Access to environment variable "{var_name}" for remote authentication is blocked. '
+                    f'Environment variables used in credential indirection must be explicitly permitted via '
+                    f'{const.ALLOWED_AUTH_VARS_ENV_VAR}.'
+                )
+
+            if '*' not in self.allowed_auth_vars:
+                if username_var is not None and username_var not in self.allowed_auth_vars:
+                    raise TrestleError(
+                        f'Access to environment variable "{username_var}" for remote authentication is blocked. '
+                        f'Environment variables used in credential indirection must be explicitly permitted via '
+                        f'{const.ALLOWED_AUTH_VARS_ENV_VAR}.'
+                    )
+                if password_var is not None and password_var not in self.allowed_auth_vars:
+                    raise TrestleError(
+                        f'Access to environment variable "{password_var}" for remote authentication is blocked. '
+                        f'Environment variables used in credential indirection must be explicitly permitted via '
+                        f'{const.ALLOWED_AUTH_VARS_ENV_VAR}.'
+                    )
+
+            if hostname is not None and self.allowed_auth_hosts is not None:
+                clean_host = hostname.strip('[]').lower()
+                if clean_host not in self.allowed_auth_hosts and '*' not in self.allowed_auth_hosts:
+                    raise TrestleError(
+                        f'Sending authentication credentials to host "{hostname}" is blocked. '
+                        f'Destination hosts must be explicitly permitted via {const.ALLOWED_AUTH_HOSTS_ENV_VAR}.'
+                    )
