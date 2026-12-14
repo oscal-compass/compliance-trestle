@@ -29,9 +29,8 @@ I can write a comment in here and you can even edit on the same line.
 import datetime
 import logging
 import pathlib
+import json
 from typing import Any, Dict, List, Optional, Type, cast
-
-import orjson
 
 from pydantic import AnyUrl, ConfigDict, Field, RootModel, ValidationError, create_model, field_serializer
 from pydantic.fields import FieldInfo
@@ -143,8 +142,7 @@ class OscalBaseModel(TrestleBaseModel):
         validate_assignment=True,
         # Configure timedelta serialization to ISO 8601
         ser_json_timedelta='iso8601',
-        # Note: orjson is used for JSON *output* only (see oscal_serialize_json_bytes).
-        # Pydantic v2 removed json_loads from ConfigDict; parsing is handled by pydantic-core.
+        # Note: Pydantic v2 removed json_loads from ConfigDict; parsing is handled by pydantic-core.
     )
 
     @field_serializer('*', mode='wrap', when_used='json')
@@ -349,12 +347,12 @@ class OscalBaseModel(TrestleBaseModel):
             # The field_serializer handles datetime formatting
             odict = self.model_dump(by_alias=True, exclude_none=True, mode='json')
         if canonical:
-            json_bytes = orjson.dumps(odict)
+            json_bytes = json.dumps(odict, separators=(',', ':')).encode(const.FILE_ENCODING)
             _, canonical_bytes = canonicalize_json_text(json_bytes.decode(const.FILE_ENCODING))
             return canonical_bytes
         if pretty:
-            return orjson.dumps(odict, option=orjson.OPT_INDENT_2)
-        return orjson.dumps(odict)
+            return json.dumps(odict, indent=2).encode(const.FILE_ENCODING)
+        return json.dumps(odict, separators=(',', ':')).encode(const.FILE_ENCODING)
 
     def oscal_serialize_json(self, pretty: bool = False, wrapped: bool = True, canonical: bool = False) -> str:
         """
