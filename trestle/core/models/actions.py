@@ -19,11 +19,12 @@ import os
 import pathlib
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import List, Optional
+from typing import Any, List, Optional, Union
 
 import trestle.common.const as const
 from trestle.common import file_utils, trash
 from trestle.common.err import TrestleError
+from trestle.core.base_model import OscalBaseModel
 
 from .elements import Element, ElementPath
 from .file_content_type import FileContentType
@@ -158,6 +159,8 @@ class WriteAction(Action):
         if not self._is_writer_valid():
             raise TrestleError('Writer is not provided or closed')
 
+        # _is_writer_valid() guarantees a non-None, open TextIOWrapper
+        assert self._writer is not None
         self._writer.write(self._encode())
         self._writer.flush()
         self._mark_executed()
@@ -170,6 +173,8 @@ class WriteAction(Action):
         if self._lastStreamPos < 0:
             raise TrestleError('Last stream position is not available to rollback to')
 
+        # _is_writer_valid() guarantees a non-None, open TextIOWrapper
+        assert self._writer is not None
         if self.has_executed():
             self._writer.seek(self._lastStreamPos)
             self._writer.truncate()
@@ -267,6 +272,8 @@ class CreatePathAction(Action):
 
     def execute(self) -> None:
         """Execute the action."""
+        # __init__ raises unless a valid trestle project root was found, so it is never None here
+        assert self._trestle_project_root is not None
         # find the start of the sub_path relative to trestle project root
         cur_index = len(self._trestle_project_root.parts)
 
@@ -278,7 +285,7 @@ class CreatePathAction(Action):
             # create a path relative to the current
             # it starts with the project root, so we shall always create
             # sub directories or files relative to the project root
-            cur_path = cur_path / part  # type: ignore
+            cur_path = cur_path / part
 
             # create the sub_path file or directory if it does not exists already
             if cur_path.suffix != '':  # suffix will denote a file
@@ -395,7 +402,12 @@ class RemovePathAction(Action):
 class UpdateAction(Action):
     """Update element at the element path in the destination element with the source element."""
 
-    def __init__(self, sub_element, dest_element: Element, sub_element_path: ElementPath) -> None:
+    def __init__(
+        self,
+        sub_element: Optional[Union[OscalBaseModel, Element, List[Any]]],
+        dest_element: Element,
+        sub_element_path: ElementPath,
+    ) -> None:
         """Initialize an add element action.
 
         Sub element can be OscalBaseModel, Element, list or None
