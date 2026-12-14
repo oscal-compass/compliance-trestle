@@ -63,6 +63,26 @@ needs several times its size in memory.
 
 For additional security, you can restrict fetching to specific domains by configuring an allowed domains list. When configured, only URLs from the specified domains will be permitted.
 
+### Remote Credential Protection
+
+When fetching remote OSCAL content via HTTPS, compliance-trestle supports HTTP Basic Authentication using environment-variable indirection with moustache syntax (`https://{{USER_VAR}}:{{PASS_VAR}}@hostname/path`).
+
+To prevent untrusted documents (such as external profiles or SSPs) from exfiltrating arbitrary environment variables to attacker-controlled hosts:
+
+1. **Environment Variable Allowlist**: By default, no environment variables may be referenced in remote URLs. You must explicitly configure the allowed environment variable names using `TRESTLE_ALLOWED_AUTH_VARS`:
+
+   ```bash
+   export TRESTLE_ALLOWED_AUTH_VARS="MY_REPO_USER,MY_REPO_TOKEN"
+   ```
+
+1. **Host Allowlist for Credentials (Optional)**: To restrict which hosts are permitted to receive authentication credentials, configure `TRESTLE_ALLOWED_AUTH_HOSTS`:
+
+   ```bash
+   export TRESTLE_ALLOWED_AUTH_HOSTS="gitlab.internal.example.com,github.com"
+   ```
+
+Any attempt by a document to reference an unpermitted environment variable or send credentials to an unpermitted host will be rejected with an error before any network request is made.
+
 ### Local File Access
 
 A document must never decide what trestle reads from the user's disk. A local file outside the trestle workspace may be
