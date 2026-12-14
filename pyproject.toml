@@ -47,7 +47,6 @@ dependencies = [
     "openpyxl == 3.1.5",
     "Jinja2 == 3.1.6",
     "cmarkgfm == 2025.10.22",
-    "orjson == 3.13.0",
     "rfc8785 == 0.1.4",
     "securesystemslib[crypto] == 1.6.0",
     "requests == 2.34.2",
