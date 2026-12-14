@@ -35,7 +35,7 @@ classifiers = [
 dependencies = [
     "attrs == 26.1.0",
     "ilcli == 0.3.2",
-    "cryptography == 50.0.2",
+    "cryptography == 51.0.1",
     "paramiko == 5.1.0",
     "ruamel.yaml == 0.19.1",
     "furl == 2.1.4",
