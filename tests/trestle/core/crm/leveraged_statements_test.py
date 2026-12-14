@@ -18,7 +18,10 @@
 import pathlib
 from typing import Any, Dict
 
+import pytest
+
 import trestle.common.const as const
+from trestle.common.err import TrestleError
 from trestle.core.crm.leveraged_statements import (
     InheritanceMarkdownReader,
     StatementProvided,
@@ -287,3 +290,13 @@ def test_process_leveraged_statement_markdown_responsibility(tmp_path: pathlib.P
     satisfied = leveraging_information.satisfied
     assert satisfied.responsibility_uuid == resp_uuid
     assert satisfied.description == 'My Satisfied Description'
+
+
+def test_update_statement_md_requires_write_statement_md(tmp_path: pathlib.Path) -> None:
+    """Test that updating before write_statement_md raises a TrestleError rather than an AttributeError."""
+    statement_path = tmp_path.joinpath('statement_provided.md')
+    StatementProvided(provided_uuid, provided_statement_desc, test_href).write_statement_md(statement_path)
+
+    fresh_statement = StatementProvided(provided_uuid, provided_statement_desc, test_href)
+    with pytest.raises(TrestleError, match='not initialized'):
+        fresh_statement.update_statement_md(statement_path)
