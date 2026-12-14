@@ -48,6 +48,7 @@ from trestle.common.err import TrestleError
 from trestle.core import parser
 from trestle.core.base_model import OscalBaseModel
 from trestle.core.remote.security import (
+    CredentialSecurityValidator,
     PathSecurityValidator,
     URLSecurityValidator,
     get_block_private_ips_config,
@@ -351,6 +352,8 @@ class HTTPSFetcher(FetcherBase):
         uri: str,
         max_size_bytes: Optional[int] = None,
         block_private_ips: Optional[bool] = None,
+        allowed_auth_vars: Optional[set[str]] = None,
+        allowed_auth_hosts: Optional[set[str]] = None,
     ) -> None:
         """Initialize HTTPS fetcher.
 
@@ -374,7 +377,11 @@ class HTTPSFetcher(FetcherBase):
         self._password = None
         u = parse.urlparse(self._uri)
         self._url = uri
-        # If the either the username or password is omitted in the URI, then the other becomes ''
+
+        username_var = None
+        password_var = None
+
+        # If either the username or password is omitted in the URI, then the other becomes ''
         # so we test for either None or ''.
         if u.username != '' and u.username is not None:
             # This also checks for invalid environment variable name (IEEE 1003.1)
@@ -384,11 +391,7 @@ class HTTPSFetcher(FetcherBase):
                     f'username must refer to an environment variable using moustache {self._uri}'
                 )
             username_var = u.username[2:-2]
-            if username_var not in os.environ:
-                raise TrestleError(
-                    f'Cache request for invalid input URI: username not found in the environment {self._uri}'
-                )
-            self._username = os.environ[username_var]
+
         if u.password != '' and u.password is not None:
             if not re.match('{{[a-zA-Z_][a-zA-Z0-9_]*}}', u.password) or u.password == '{{_}}':  # noqa: S105 - sentinel value {{_}}, not a real password
                 raise TrestleError(
@@ -396,11 +399,27 @@ class HTTPSFetcher(FetcherBase):
                     f'password must refer to an environment variable using moustache {self._uri}'
                 )
             password_var = u.password[2:-2]
+
+        if username_var is not None or password_var is not None:
+            cred_validator = CredentialSecurityValidator(
+                allowed_auth_vars=allowed_auth_vars, allowed_auth_hosts=allowed_auth_hosts
+            )
+            cred_validator.validate_auth_credentials(username_var, password_var, u.hostname)
+
+        if username_var is not None:
+            if username_var not in os.environ:
+                raise TrestleError(
+                    f'Cache request for invalid input URI: username not found in the environment {self._uri}'
+                )
+            self._username = os.environ[username_var]
+
+        if password_var is not None:
             if password_var not in os.environ:
                 raise TrestleError(
                     f'Cache request for invalid input URI: password not found in the environment {self._uri}'
                 )
             self._password = os.environ[password_var]
+
         if self._username and (self._password == '' or self._password is None):
             raise TrestleError(
                 f'Cache request for invalid input URI: username found '
@@ -737,6 +756,8 @@ class FetcherFactory:
         max_size_bytes: Optional[int] = None,
         block_private_ips: Optional[bool] = None,
         allow_external: bool = False,
+        allowed_auth_vars: Optional[set[str]] = None,
+        allowed_auth_hosts: Optional[set[str]] = None,
     ) -> Union[LocalFetcher, SFTPFetcher, HTTPSFetcher]:
         """Return an instantiated fetcher object based on the type of URI.
 
@@ -747,18 +768,22 @@ class FetcherFactory:
             block_private_ips: Optional override for blocking private network addresses.
             allow_external: True only if the user or calling program named a local path directly, allowing it to be
                 outside the trestle workspace.  Leave False for references read from within documents.
+            allowed_auth_vars: Optional set of allowed environment variable names for authentication.
+            allowed_auth_hosts: Optional set of allowed destination hostnames for authentication.
 
         Returns:
             fetcher object for the given URI.
         """
-        fetcher_dict = {
-            FetcherFactory.UriType.LOCAL_FILE: LocalFetcher,
-            FetcherFactory.UriType.SFTP: SFTPFetcher,
-            FetcherFactory.UriType.HTTPS: HTTPSFetcher,
-            FetcherFactory.UriType.TRESTLE: LocalFetcher,
-        }
         uri_type = cls.get_uri_type(uri)
-        fetcher_type = fetcher_dict[uri_type]
-        if cls.uri_type_is_not_local(uri_type):
-            return fetcher_type(trestle_root, uri, max_size_bytes, block_private_ips)  # type: ignore
-        return fetcher_type(trestle_root, uri, max_size_bytes, allow_external)  # type: ignore
+        if uri_type == FetcherFactory.UriType.HTTPS:
+            return HTTPSFetcher(
+                trestle_root,
+                uri,
+                max_size_bytes,
+                block_private_ips,
+                allowed_auth_vars=allowed_auth_vars,
+                allowed_auth_hosts=allowed_auth_hosts,
+            )
+        if uri_type == FetcherFactory.UriType.SFTP:
+            return SFTPFetcher(trestle_root, uri, max_size_bytes, block_private_ips)
+        return LocalFetcher(trestle_root, uri, max_size_bytes, allow_external)

@@ -162,6 +162,8 @@ Credentials MUST be referred to by moustache templates e.g.:
 `https://{{username_var}}:{{password_var}}@sample.com/path/to/file/`
 
 where the "moustache" templated variables refer to environmental variables in the user's environment.
+For security, referenced environment variables must be explicitly permitted via `TRESTLE_ALLOWED_AUTH_VARS`
+(and optionally restricted by destination host via `TRESTLE_ALLOWED_AUTH_HOSTS`).
 
 Support for non standard behaviour is supported on specific domains (see below).
 
