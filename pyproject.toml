@@ -64,7 +64,7 @@ typing = [
     "types-PyYAML == 6.0.12.20261206",
     "types-paramiko == 5.1.0.20261125",
     "types-requests == 2.33.0.20261030",
-    "types-setuptools == 84.2.0.20261122",
+    "types-setuptools == 84.2.0.20261204",
 ]
 # Documentation website
 docs = [
