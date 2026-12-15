@@ -82,9 +82,9 @@ class Modify(Pipeline.Filter):
         """
         # Test here for matched by_id attribute.
         added_parts = False
-        for index in range(len(parts_list)):
+        for index, target in enumerate(parts_list):
             # find the matching part
-            if parts_list[index].id == add.by_id:
+            if target.id == add.by_id:
                 if add.position == prof.PositionValidValues.after:
                     for offset, new_item in enumerate(as_list(add.parts)):
                         parts_list.insert(index + 1 + offset, new_item)
@@ -94,7 +94,8 @@ class Modify(Pipeline.Filter):
                         parts_list.insert(index + offset, new_item)
                     added_parts = True
                 # if starting or ending or None, the adds go directly into this part according to type
-                Modify._add_adds_to_part(parts_list[index], add, added_parts)
+                # use target rather than parts_list[index], since inserting before the target shifts its index
+                Modify._add_adds_to_part(target, add, added_parts)
                 return True
         return False
 
