@@ -239,6 +239,10 @@ DEFAULT_MAX_REMOTE_FETCH_BYTES: int = 1024 * 1024 * 1024
 
 MAX_REMOTE_FETCH_BYTES_ENV_VAR = 'TRESTLE_MAX_REMOTE_FETCH_BYTES'
 
+ALLOWED_AUTH_VARS_ENV_VAR = 'TRESTLE_ALLOWED_AUTH_VARS'
+
+ALLOWED_AUTH_HOSTS_ENV_VAR = 'TRESTLE_ALLOWED_AUTH_HOSTS'
+
 # extracts letter, colon and single slash
 WINDOWS_DRIVE_URI_REGEX = r'([A-Za-z]:[\\/]?)[^\\/]'
 
@@ -276,7 +280,7 @@ ASSESMENT_OBJECTIVE_PART = 'assessment-objective'
 TABLE_OF_PARAMS_PART = 'table_of_parameters'
 
 # extracts standalone uuid's from anywhere in string
-UUID_REGEX = r'(?:^|[0-9A-Za-f])([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-4[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12})(?:$|[^0-9A-Za-z])'
+UUID_REGEX = r'(?:^|[0-9A-Za-f])([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[45][0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12})(?:$|[^0-9A-Za-z])'
 
 SSP_MAIN_COMP_NAME = 'This System'
 

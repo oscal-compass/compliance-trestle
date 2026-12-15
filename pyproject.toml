@@ -35,7 +35,7 @@ classifiers = [
 dependencies = [
     "attrs == 26.1.0",
     "ilcli == 0.3.2",
-    "cryptography == 50.0.2",
+    "cryptography == 51.0.1",
     "paramiko == 5.1.0",
     "ruamel.yaml == 0.19.1",
     "furl == 2.1.4",
@@ -47,7 +47,6 @@ dependencies = [
     "openpyxl == 3.1.5",
     "Jinja2 == 3.1.6",
     "cmarkgfm == 2025.10.22",
-    "orjson == 3.13.0",
     "rfc8785 == 0.1.4",
     "securesystemslib[crypto] == 1.6.0",
     "requests == 2.34.2",
@@ -62,10 +61,10 @@ fuzz = [
 # Type checking
 typing = [
     "mypy == 2.4.1",
-    "types-PyYAML == 6.0.12.20261122",
+    "types-PyYAML == 6.0.12.20261206",
     "types-paramiko == 5.1.0.20261125",
     "types-requests == 2.33.0.20261030",
-    "types-setuptools == 84.2.0.20261122",
+    "types-setuptools == 84.2.0.20261204",
 ]
 # Documentation website
 docs = [
@@ -76,7 +75,7 @@ docs = [
     "mkdocs-htmlproofer-plugin == 1.6.0",
     "mkdocs-material == 9.8.2",
     "mkdocs-minify-plugin == 0.8.0",
-    "mkdocs-git-revision-date-localized-plugin == 1.7.2",
+    "mkdocs-git-revision-date-localized-plugin == 1.8.0",
     "pymdown-extensions == 13.1.2",
     "livereload == 2.7.1",
     "pillow == 13.0.0",
@@ -87,8 +86,8 @@ dev = [
     "compliance-trestle[typing,docs]",
     "pre-commit == 4.7.0",
     "python-semantic-release == 10.7.0",
-    "pylint == 4.1.4",
-    "datamodel-code-generator[http] == 0.104.0",
+    "pylint == 4.2.0",
+    "datamodel-code-generator[http] == 0.111.0",
     "gitpython == 3.2.1",
 ]
 
