@@ -789,6 +789,13 @@ class SSPFilter(AuthorCommonCommand):
         except Exception as e:  # pragma: no cover
             return handle_generic_command_exception(e, logger, 'Error generating the filtered ssp')
 
+    @staticmethod
+    def _status_matches(by_comp: ossp.ByComponent, statuses: List[str]) -> bool:
+        # implementation-status is optional on by-component, and a missing one matches no status
+        if by_comp.implementation_status is None:
+            return False
+        return by_comp.implementation_status.state in statuses
+
     def filter_ssp(
         self,
         trestle_root: pathlib.Path,
@@ -917,7 +924,7 @@ class SSPFilter(AuthorCommonCommand):
                 new_by_comps: List[ossp.ByComponent] = []
                 # by_comps is optional
                 for by_comp in as_list(imp_req.by_components):
-                    if by_comp.implementation_status.state in implementation_status:
+                    if self._status_matches(by_comp, implementation_status):
                         new_by_comps.append(by_comp)
                 imp_req.by_components = none_if_empty(new_by_comps)
 
@@ -925,7 +932,7 @@ class SSPFilter(AuthorCommonCommand):
                 for statement in as_list(imp_req.statements):
                     new_by_comps: List[ossp.ByComponent] = []
                     for by_comp in as_list(statement.by_components):
-                        if by_comp.implementation_status.state in implementation_status:
+                        if self._status_matches(by_comp, implementation_status):
                             new_by_comps.append(by_comp)
                     statement.by_components = none_if_empty(new_by_comps)
                     if statement.by_components is not None:
