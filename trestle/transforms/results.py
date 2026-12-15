@@ -16,10 +16,10 @@
 """Define Results class returned by transformers."""
 
 import datetime
+import json
 import pathlib
 from typing import Any, Dict, List
 
-import orjson
 from pydantic import Field, RootModel
 from ruamel.yaml import YAML
 
@@ -76,8 +76,8 @@ class Results(RootModel[List[Result]]):
             raise TypeError(f'Type {type(obj)} not serializable')
 
         if pretty:
-            return orjson.dumps(odict, default=default_encoder, option=orjson.OPT_INDENT_2)
-        return orjson.dumps(odict, default=default_encoder)
+            return json.dumps(odict, default=default_encoder, indent=2).encode(const.FILE_ENCODING)
+        return json.dumps(odict, default=default_encoder, separators=(',', ':')).encode(const.FILE_ENCODING)
 
     def oscal_serialize_json(self, pretty: bool = False, wrapped: bool = True) -> str:
         """
