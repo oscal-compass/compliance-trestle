@@ -588,6 +588,7 @@ def test_fetcher_bad_uri(tmp_trestle_dir: pathlib.Path, uri: str, monkeypatch: M
     if 'https' in uri:
         monkeypatch.setenv('myusername', 'user123')
         monkeypatch.setenv('mypassword', 'somep4ss')
+        monkeypatch.setenv(const.ALLOWED_AUTH_VARS_ENV_VAR, 'myusername,mypassword')
     with pytest.raises(TrestleError):
         cache.FetcherFactory.get_fetcher(tmp_trestle_dir, uri)
 
@@ -616,6 +617,7 @@ def test_fetcher_factory(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch
     https_uri = 'https://{{myusername}}:{{mypassword}}@this.com/this.json'
     monkeypatch.setenv('myusername', 'user123')
     monkeypatch.setenv('mypassword', 'somep4ss')
+    monkeypatch.setenv(const.ALLOWED_AUTH_VARS_ENV_VAR, 'myusername,mypassword')
     fetcher = cache.FetcherFactory.get_fetcher(tmp_trestle_dir, https_uri)
     assert isinstance(fetcher, cache.HTTPSFetcher)
 
