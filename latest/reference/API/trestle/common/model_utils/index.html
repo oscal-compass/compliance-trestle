@@ -1343,9 +1343,7 @@
 <span class=normal>1522</span>
 <span class=normal>1523</span>
 <span class=normal>1524</span>
-<span class=normal>1525</span>
-<span class=normal>1526</span>
-<span class=normal>1527</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>ModelUtils</span><span class=p>:</span>
+<span class=normal>1525</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>ModelUtils</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Utilities for the OSCAL models input and output."""</span>
 
     <span class=nd>@staticmethod</span>
@@ -2517,7 +2515,7 @@
 
     <span class=nd>@staticmethod</span>
     <span class=k>def</span><span class=w> </span><span class=nf>_update_new_uuid_refs</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>:</span> <span class=n>Any</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>:</span> <span class=n>Dict</span><span class=p>[</span><span class=nb>str</span><span class=p>,</span> <span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>Tuple</span><span class=p>[</span><span class=n>Any</span><span class=p>,</span> <span class=nb>int</span><span class=p>]:</span>
-<span class=w>        </span><span class=sd>"""Update all refs to uuids that were changed."""</span>
+<span class=w>        </span><span class=sd>"""Update refs to changed UUIDs using a lookup with lowercase UUID keys."""</span>
         <span class=n>n_refs_updated</span> <span class=o>=</span> <span class=mi>0</span>
         <span class=k>if</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>,</span> <span class=n>BaseModel</span><span class=p>):</span>
             <span class=n>fields</span> <span class=o>=</span> <span class=nb>getattr</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>,</span> <span class=n>const</span><span class=o>.</span><span class=n>FIELDS_SET</span><span class=p>,</span> <span class=kc>None</span><span class=p>)</span>
@@ -2537,21 +2535,15 @@
         <span class=k>elif</span> <span class=nb>type</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>)</span> <span class=ow>is</span> <span class=nb>dict</span><span class=p>:</span>
             <span class=n>new_dict</span> <span class=o>=</span> <span class=p>{}</span>
             <span class=k>for</span> <span class=n>key</span><span class=p>,</span> <span class=n>value</span> <span class=ow>in</span> <span class=n>object_of_interest</span><span class=o>.</span><span class=n>items</span><span class=p>():</span>
-                <span class=k>if</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>value</span><span class=p>,</span> <span class=nb>str</span><span class=p>):</span>
-                    <span class=k>if</span> <span class=n>value</span> <span class=ow>in</span> <span class=n>uuid_lut</span><span class=p>:</span>
-                        <span class=n>new_dict</span><span class=p>[</span><span class=n>key</span><span class=p>]</span> <span class=o>=</span> <span class=n>uuid_lut</span><span class=p>[</span><span class=n>value</span><span class=p>]</span>
-                        <span class=n>n_refs_updated</span> <span class=o>+=</span> <span class=mi>1</span>
-                    <span class=k>else</span><span class=p>:</span>
-                        <span class=n>new_dict</span><span class=p>[</span><span class=n>key</span><span class=p>]</span> <span class=o>=</span> <span class=n>value</span>
-                <span class=k>else</span><span class=p>:</span>
-                    <span class=n>new_value</span><span class=p>,</span> <span class=n>n_new_updates</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>value</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>)</span>
-                    <span class=n>n_refs_updated</span> <span class=o>+=</span> <span class=n>n_new_updates</span>
-                    <span class=n>new_dict</span><span class=p>[</span><span class=n>key</span><span class=p>]</span> <span class=o>=</span> <span class=n>new_value</span>
+                <span class=n>new_value</span><span class=p>,</span> <span class=n>n_new_updates</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>value</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>)</span>
+                <span class=n>n_refs_updated</span> <span class=o>+=</span> <span class=n>n_new_updates</span>
+                <span class=n>new_dict</span><span class=p>[</span><span class=n>key</span><span class=p>]</span> <span class=o>=</span> <span class=n>new_value</span>
             <span class=n>object_of_interest</span> <span class=o>=</span> <span class=n>new_dict</span>
         <span class=k>elif</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>,</span> <span class=nb>str</span><span class=p>):</span>
-            <span class=k>if</span> <span class=n>object_of_interest</span> <span class=ow>in</span> <span class=n>uuid_lut</span><span class=p>:</span>
+            <span class=n>reference_uuid</span> <span class=o>=</span> <span class=n>object_of_interest</span><span class=o>.</span><span class=n>lower</span><span class=p>()</span>
+            <span class=k>if</span> <span class=n>reference_uuid</span> <span class=ow>in</span> <span class=n>uuid_lut</span><span class=p>:</span>
                 <span class=n>n_refs_updated</span> <span class=o>+=</span> <span class=mi>1</span>
-                <span class=n>object_of_interest</span> <span class=o>=</span> <span class=n>uuid_lut</span><span class=p>[</span><span class=n>object_of_interest</span><span class=p>]</span>
+                <span class=n>object_of_interest</span> <span class=o>=</span> <span class=n>uuid_lut</span><span class=p>[</span><span class=n>reference_uuid</span><span class=p>]</span>
         <span class=k>return</span> <span class=n>object_of_interest</span><span class=p>,</span> <span class=n>n_refs_updated</span>
 
     <span class=nd>@staticmethod</span>
@@ -2561,7 +2553,8 @@
 <span class=sd>        Find all dicts with key == 'uuid' and replace the value with a new uuid4.</span>
 <span class=sd>        Build a corresponding lookup table as you go, of old:new uuid values.</span>
 <span class=sd>        Then make a second pass through the object and replace all string values</span>
-<span class=sd>        present in the lookup table with the new value.</span>
+<span class=sd>        matching a UUID in the lookup table, ignoring case, with the new value.</span>
+<span class=sd>        Keys in the returned lookup table retain their original spelling.</span>
 
 <span class=sd>        Args:</span>
 <span class=sd>            object_of_interest: pydantic.BaseModel, list, dict or str will be updated</span>
@@ -2572,7 +2565,10 @@
 <span class=sd>            A count of the number of refs that were updated</span>
 <span class=sd>        """</span>
         <span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_regenerate_uuids_in_place</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>,</span> <span class=p>{})</span>
-        <span class=n>new_object</span><span class=p>,</span> <span class=n>n_refs_updated</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>)</span>
+        <span class=n>reference_lut</span> <span class=o>=</span> <span class=p>{</span>
+            <span class=n>old_uuid</span><span class=o>.</span><span class=n>lower</span><span class=p>():</span> <span class=n>new_uuid</span> <span class=k>for</span> <span class=n>old_uuid</span><span class=p>,</span> <span class=n>new_uuid</span> <span class=ow>in</span> <span class=n>uuid_lut</span><span class=o>.</span><span class=n>items</span><span class=p>()</span> <span class=k>if</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>old_uuid</span><span class=p>,</span> <span class=nb>str</span><span class=p>)</span>
+        <span class=p>}</span>
+        <span class=n>new_object</span><span class=p>,</span> <span class=n>n_refs_updated</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>new_object</span><span class=p>,</span> <span class=n>reference_lut</span><span class=p>)</span>
         <span class=k>return</span> <span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>,</span> <span class=n>n_refs_updated</span>
 
     <span class=nd>@staticmethod</span>
@@ -2840,11 +2836,11 @@
 
     <span class=n>param</span><span class=o>.</span><span class=n>props</span> <span class=o>=</span> <span class=n>none_if_empty</span><span class=p>(</span><span class=n>props</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>param</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.fields_set_non_none class="doc doc-heading"> <code class="highlight language-python"><span class=n>fields_set_non_none</span><span class=p>(</span><span class=n>obj</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.fields_set_non_none class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Find the fields set with Nones and empty items removed.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1410</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.fields_set_non_none class="doc doc-heading"> <code class="highlight language-python"><span class=n>fields_set_non_none</span><span class=p>(</span><span class=n>obj</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.fields_set_non_none class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Find the fields set with Nones and empty items removed.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1408</span>
+<span class=normal>1409</span>
+<span class=normal>1410</span>
 <span class=normal>1411</span>
-<span class=normal>1412</span>
-<span class=normal>1413</span>
-<span class=normal>1414</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
+<span class=normal>1412</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>fields_set_non_none</span><span class=p>(</span><span class=n>obj</span><span class=p>:</span> <span class=n>BaseModel</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>Set</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Find the fields set with Nones and empty items removed."""</span>
     <span class=c1># Pydantic v2: __fields_set__ → model_fields_set</span>
@@ -3818,16 +3814,16 @@
     <span class=k>else</span><span class=p>:</span>
         <span class=n>singular_model_type</span> <span class=o>=</span> <span class=n>_get_model_type_from_union</span><span class=p>(</span><span class=n>singular_model_type</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>singular_model_type</span><span class=p>,</span> <span class=n>model_alias</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.get_title_from_model_uri class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_title_from_model_uri</span><span class=p>(</span><span class=n>trestle_root</span><span class=p>,</span> <span class=n>uri</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.get_title_from_model_uri class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get title from model at uri.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1518</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.get_title_from_model_uri class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_title_from_model_uri</span><span class=p>(</span><span class=n>trestle_root</span><span class=p>,</span> <span class=n>uri</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.get_title_from_model_uri class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get title from model at uri.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1516</span>
+<span class=normal>1517</span>
+<span class=normal>1518</span>
 <span class=normal>1519</span>
 <span class=normal>1520</span>
 <span class=normal>1521</span>
 <span class=normal>1522</span>
 <span class=normal>1523</span>
 <span class=normal>1524</span>
-<span class=normal>1525</span>
-<span class=normal>1526</span>
-<span class=normal>1527</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
+<span class=normal>1525</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>get_title_from_model_uri</span><span class=p>(</span><span class=n>trestle_root</span><span class=p>:</span> <span class=n>pathlib</span><span class=o>.</span><span class=n>Path</span><span class=p>,</span> <span class=n>uri</span><span class=p>:</span> <span class=nb>str</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Get title from model at uri."""</span>
     <span class=k>try</span><span class=p>:</span>
@@ -4314,7 +4310,9 @@
     <span class=k>if</span> <span class=n>model_type</span> <span class=ow>not</span> <span class=ow>in</span> <span class=n>const</span><span class=o>.</span><span class=n>MODEL_TYPE_LIST</span><span class=p>:</span>
         <span class=k>raise</span> <span class=n>err</span><span class=o>.</span><span class=n>TrestleError</span><span class=p>(</span><span class=sa>f</span><span class=s1>'Not a valid model type: </span><span class=si>{</span><span class=n>model_type</span><span class=si>}</span><span class=s1>.'</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>const</span><span class=o>.</span><span class=n>MODEL_TYPE_TO_MODEL_DIR</span><span class=p>[</span><span class=n>model_type</span><span class=p>]</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.models_are_equivalent class="doc doc-heading"> <code class="highlight language-python"><span class=n>models_are_equivalent</span><span class=p>(</span><span class=n>model_a</span><span class=p>,</span> <span class=n>model_b</span><span class=p>,</span> <span class=n>ignore_all_uuid</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.models_are_equivalent class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Test if models are equivalent except for last modified and possibly uuid.</p> <p>If a model has had uuids regenerated, then all uuids <em>and references to them</em> are updated. This means that special handling is required if a model has had uuids regenerated - when checking equivalence.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1496</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.models_are_equivalent class="doc doc-heading"> <code class="highlight language-python"><span class=n>models_are_equivalent</span><span class=p>(</span><span class=n>model_a</span><span class=p>,</span> <span class=n>model_b</span><span class=p>,</span> <span class=n>ignore_all_uuid</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.models_are_equivalent class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Test if models are equivalent except for last modified and possibly uuid.</p> <p>If a model has had uuids regenerated, then all uuids <em>and references to them</em> are updated. This means that special handling is required if a model has had uuids regenerated - when checking equivalence.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1494</span>
+<span class=normal>1495</span>
+<span class=normal>1496</span>
 <span class=normal>1497</span>
 <span class=normal>1498</span>
 <span class=normal>1499</span>
@@ -4332,9 +4330,7 @@
 <span class=normal>1511</span>
 <span class=normal>1512</span>
 <span class=normal>1513</span>
-<span class=normal>1514</span>
-<span class=normal>1515</span>
-<span class=normal>1516</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
+<span class=normal>1514</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>models_are_equivalent</span><span class=p>(</span>
     <span class=n>model_a</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>TopLevelOscalModel</span><span class=p>],</span> <span class=n>model_b</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>TopLevelOscalModel</span><span class=p>],</span> <span class=n>ignore_all_uuid</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>False</span>
 <span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
@@ -4390,7 +4386,13 @@
     <span class=k>if</span> <span class=s1>'values'</span> <span class=ow>not</span> <span class=ow>in</span> <span class=n>res</span> <span class=ow>and</span> <span class=s1>'select'</span> <span class=ow>not</span> <span class=ow>in</span> <span class=n>res</span><span class=p>:</span>
         <span class=n>res</span><span class=p>[</span><span class=s1>'values'</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span>  <span class=c1># type: ignore</span>
     <span class=k>return</span> <span class=n>res</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.regenerate_uuids class="doc doc-heading"> <code class="highlight language-python"><span class=n>regenerate_uuids</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.regenerate_uuids class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Regenerate all uuids in object and update corresponding references.</p> <p>Find all dicts with key == 'uuid' and replace the value with a new uuid4. Build a corresponding lookup table as you go, of old:new uuid values. Then make a second pass through the object and replace all string values present in the lookup table with the new value.</p> <p><span class=doc-section-title>Parameters:</span></p> <table> <thead> <tr> <th>Name</th> <th>Type</th> <th>Description</th> <th>Default</th> </tr> </thead> <tbody> <tr class=doc-section-item> <td> <code>object_of_interest</code> </td> <td> <code><span title=typing.Any>Any</span></code> </td> <td> <div class=doc-md-description> <p>pydantic.BaseModel, list, dict or str will be updated</p> </div> </td> <td> <em>required</em> </td> </tr> </tbody> </table> <p><span class=doc-section-title>Returns:</span></p> <table> <thead> <tr> <th>Type</th> <th>Description</th> </tr> </thead> <tbody> <tr class=doc-section-item> <td> <code><span title=typing.Any>Any</span></code> </td> <td> <div class=doc-md-description> <p>The updated object with new uuid's and refs</p> </div> </td> </tr> <tr class=doc-section-item> <td> <code><span title=typing.Dict>Dict</span>[<span title=str>str</span>, <span title=str>str</span>]</code> </td> <td> <div class=doc-md-description> <p>The final lookup table of old:new uuid's</p> </div> </td> </tr> <tr class=doc-section-item> <td> <code><span title=int>int</span></code> </td> <td> <div class=doc-md-description> <p>A count of the number of refs that were updated</p> </div> </td> </tr> </tbody> </table> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1389</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.regenerate_uuids class="doc doc-heading"> <code class="highlight language-python"><span class=n>regenerate_uuids</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.regenerate_uuids class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Regenerate all uuids in object and update corresponding references.</p> <p>Find all dicts with key == 'uuid' and replace the value with a new uuid4. Build a corresponding lookup table as you go, of old:new uuid values. Then make a second pass through the object and replace all string values matching a UUID in the lookup table, ignoring case, with the new value. Keys in the returned lookup table retain their original spelling.</p> <p><span class=doc-section-title>Parameters:</span></p> <table> <thead> <tr> <th>Name</th> <th>Type</th> <th>Description</th> <th>Default</th> </tr> </thead> <tbody> <tr class=doc-section-item> <td> <code>object_of_interest</code> </td> <td> <code><span title=typing.Any>Any</span></code> </td> <td> <div class=doc-md-description> <p>pydantic.BaseModel, list, dict or str will be updated</p> </div> </td> <td> <em>required</em> </td> </tr> </tbody> </table> <p><span class=doc-section-title>Returns:</span></p> <table> <thead> <tr> <th>Type</th> <th>Description</th> </tr> </thead> <tbody> <tr class=doc-section-item> <td> <code><span title=typing.Any>Any</span></code> </td> <td> <div class=doc-md-description> <p>The updated object with new uuid's and refs</p> </div> </td> </tr> <tr class=doc-section-item> <td> <code><span title=typing.Dict>Dict</span>[<span title=str>str</span>, <span title=str>str</span>]</code> </td> <td> <div class=doc-md-description> <p>The final lookup table of old:new uuid's</p> </div> </td> </tr> <tr class=doc-section-item> <td> <code><span title=int>int</span></code> </td> <td> <div class=doc-md-description> <p>A count of the number of refs that were updated</p> </div> </td> </tr> </tbody> </table> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>1383</span>
+<span class=normal>1384</span>
+<span class=normal>1385</span>
+<span class=normal>1386</span>
+<span class=normal>1387</span>
+<span class=normal>1388</span>
+<span class=normal>1389</span>
 <span class=normal>1390</span>
 <span class=normal>1391</span>
 <span class=normal>1392</span>
@@ -4407,16 +4409,15 @@
 <span class=normal>1403</span>
 <span class=normal>1404</span>
 <span class=normal>1405</span>
-<span class=normal>1406</span>
-<span class=normal>1407</span>
-<span class=normal>1408</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
+<span class=normal>1406</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@staticmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>regenerate_uuids</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>:</span> <span class=n>Any</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>Tuple</span><span class=p>[</span><span class=n>Any</span><span class=p>,</span> <span class=n>Dict</span><span class=p>[</span><span class=nb>str</span><span class=p>,</span> <span class=nb>str</span><span class=p>],</span> <span class=nb>int</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Regenerate all uuids in object and update corresponding references.</span>
 
 <span class=sd>    Find all dicts with key == 'uuid' and replace the value with a new uuid4.</span>
 <span class=sd>    Build a corresponding lookup table as you go, of old:new uuid values.</span>
 <span class=sd>    Then make a second pass through the object and replace all string values</span>
-<span class=sd>    present in the lookup table with the new value.</span>
+<span class=sd>    matching a UUID in the lookup table, ignoring case, with the new value.</span>
+<span class=sd>    Keys in the returned lookup table retain their original spelling.</span>
 
 <span class=sd>    Args:</span>
 <span class=sd>        object_of_interest: pydantic.BaseModel, list, dict or str will be updated</span>
@@ -4427,7 +4428,10 @@
 <span class=sd>        A count of the number of refs that were updated</span>
 <span class=sd>    """</span>
     <span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_regenerate_uuids_in_place</span><span class=p>(</span><span class=n>object_of_interest</span><span class=p>,</span> <span class=p>{})</span>
-    <span class=n>new_object</span><span class=p>,</span> <span class=n>n_refs_updated</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>)</span>
+    <span class=n>reference_lut</span> <span class=o>=</span> <span class=p>{</span>
+        <span class=n>old_uuid</span><span class=o>.</span><span class=n>lower</span><span class=p>():</span> <span class=n>new_uuid</span> <span class=k>for</span> <span class=n>old_uuid</span><span class=p>,</span> <span class=n>new_uuid</span> <span class=ow>in</span> <span class=n>uuid_lut</span><span class=o>.</span><span class=n>items</span><span class=p>()</span> <span class=k>if</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>old_uuid</span><span class=p>,</span> <span class=nb>str</span><span class=p>)</span>
+    <span class=p>}</span>
+    <span class=n>new_object</span><span class=p>,</span> <span class=n>n_refs_updated</span> <span class=o>=</span> <span class=n>ModelUtils</span><span class=o>.</span><span class=n>_update_new_uuid_refs</span><span class=p>(</span><span class=n>new_object</span><span class=p>,</span> <span class=n>reference_lut</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>new_object</span><span class=p>,</span> <span class=n>uuid_lut</span><span class=p>,</span> <span class=n>n_refs_updated</span>
 </code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.common.model_utils.ModelUtils.save_top_level_model class="doc doc-heading"> <code class="highlight language-python"><span class=n>save_top_level_model</span><span class=p>(</span><span class=n>model</span><span class=p>,</span> <span class=n>trestle_root</span><span class=p>,</span> <span class=n>model_name</span><span class=p>,</span> <span class=n>file_content_type</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small> </span> <a href=#trestle.common.model_utils.ModelUtils.save_top_level_model class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Save a model by name and infer model type by inspection.</p> <p>You don't need to specify the model type (catalog, profile, etc.) but you must specify the file content type. If the model directory does not exist, it is created.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/common/model_utils.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>439</span>
 <span class=normal>440</span>
