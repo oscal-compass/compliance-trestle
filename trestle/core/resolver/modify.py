@@ -20,7 +20,7 @@ import trestle.oscal.catalog as cat
 import trestle.oscal.profile as prof
 from trestle.common.common_types import OBT
 from trestle.common.const import RESOLUTION_SOURCE, TRESTLE_INHERITED_PROPS_TRACKER
-from trestle.common.err import TrestleNotFoundError
+from trestle.common.err import TrestleError, TrestleNotFoundError
 from trestle.common.list_utils import as_list, get_item_from_list, none_if_empty
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.control_interface import ParameterRep
@@ -77,6 +77,20 @@ class Modify(Pipeline.Filter):
                     Modify._add_attr_to_part(parent, add_list[:], attr, None)
 
     @staticmethod
+    def _check_params_receiver(receiver: Union[cat.Control, common.Part], add: prof.Add) -> None:
+        """Reject an add whose params would land on a part, before anything is changed.
+
+        Only a control can hold params, so an add targeting a nested part cannot carry them.
+        """
+        if add.params and isinstance(receiver, common.Part):
+            position = add.position.value if add.position else 'unset'
+            raise TrestleError(
+                f'The add with by-id {add.by_id} and position {position} has params, but they would go '
+                f'on part {receiver.id} and a part cannot hold params. Put the params in a separate add with no '
+                'by-id, and keep the parts, props and links in this one.'
+            )
+
+    @staticmethod
     def _add_to_list(parts_list: List[common.Part], add: prof.Add, parent: Union[cat.Control, common.Part]) -> bool:
         """Add the contents of the add according to its by_id and position.
 
@@ -92,7 +106,9 @@ class Modify(Pipeline.Filter):
         for index, target in enumerate(parts_list):
             # find the matching part
             if target.id == add.by_id:
-                if add.position in [prof.PositionValidValues.before, prof.PositionValidValues.after]:
+                outside = add.position in [prof.PositionValidValues.before, prof.PositionValidValues.after]
+                Modify._check_params_receiver(parent if outside else target, add)
+                if outside:
                     insert_index = index if add.position == prof.PositionValidValues.before else index + 1
                     for offset, new_item in enumerate(as_list(add.parts)):
                         parts_list.insert(insert_index + offset, new_item)
