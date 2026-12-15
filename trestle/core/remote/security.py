@@ -197,6 +197,7 @@ class URLSecurityValidator:
 
         Forms handled:
         - IPv4-mapped  ``::ffff:0:0/96``  (already handled pre-fix)
+        - IPv4-translated  ``::ffff:0:0:0/96``  (RFC 2765 SIIT; low 32 bits are the IPv4 address)
         - IPv4-compatible  ``::/96``       (low 32 bits are the IPv4 address)
         - NAT64 Well-Known Prefix  ``64:ff9b::/96``  (RFC 6052; low 32 bits)
         - NAT64 Local-Use Prefix  ``64:ff9b:1::/48``  (RFC 8215, RFC 6052; /48, /56, /64, /96)
@@ -223,6 +224,10 @@ class URLSecurityValidator:
         # Exclude :: (unspecified, ::/128) and ::1 (IPv6 loopback, ::1/128) — both are
         # already in ALWAYS_BLOCKED_NETWORKS and should not be re-classified as IPv4.
         if packed[:12] == b'\x00' * 12 and packed[12:] not in (b'\x00' * 4, b'\x00\x00\x00\x01'):
+            return [ipaddress.IPv4Address(packed[12:])]
+
+        # IPv4-translated (SIIT) ::ffff:0:0:0/96 (RFC 2765); the embedded IPv4 occupies the low 32 bits.
+        if ip_addr in ipaddress.ip_network('::ffff:0:0:0/96'):
             return [ipaddress.IPv4Address(packed[12:])]
 
         # NAT64 Well-Known Prefix 64:ff9b::/96 (RFC 6052).
