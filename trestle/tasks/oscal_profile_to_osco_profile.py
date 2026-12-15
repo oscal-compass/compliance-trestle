@@ -126,6 +126,9 @@ class ProfileToOsco(TaskBase):
             return TaskOutcome('failure')
         # read input
         profile = Profile.oscal_read(input_path)
+        if not isinstance(profile, Profile):
+            logger.warning(f'input-file: {input_path} not found')
+            return TaskOutcome('failure')
         # transform
         transformer = OscalProfileToOscoProfileTransformer()
         ydata = json.loads(transformer.transform(profile))
