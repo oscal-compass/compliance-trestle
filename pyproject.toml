@@ -87,7 +87,7 @@ dev = [
     "pre-commit == 4.7.0",
     "python-semantic-release == 10.7.0",
     "pylint == 4.2.0",
-    "datamodel-code-generator[http] == 0.104.0",
+    "datamodel-code-generator[http] == 0.111.0",
     "gitpython == 3.2.1",
 ]
 
