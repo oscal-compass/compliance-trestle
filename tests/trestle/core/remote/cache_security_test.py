@@ -1284,6 +1284,24 @@ class TestIPv6TransitionFormSSRFBypass:
         addr = _ip.ip_address('10.0.0.1')
         assert v._canonicalize_ip(addr) is addr
 
+    @pytest.mark.parametrize(
+        'addr, expected',
+        [
+            ('::ffff:0:7f00:1', '127.0.0.1'),
+            ('::ffff:0:a9fe:a9fe', '169.254.169.254'),
+            ('::ffff:0:a00:5', '10.0.0.5'),
+            ('::ffff:0:808:808', '8.8.8.8'),
+        ],
+    )
+    def test_canonicalize_ipv4_translated(self, addr: str, expected: str) -> None:
+        """IPv4-translated ::ffff:0:0:0/96 (RFC 2765) unwraps to its embedded IPv4 address."""
+        import ipaddress as _ip
+
+        v = URLSecurityValidator()
+        result = v._canonicalize_ip(_ip.ip_address(addr))
+        assert isinstance(result, _ip.IPv4Address)
+        assert str(result) == expected
+
     # ------------------------------------------------------------------ end-to-end blocklist checks (DNS-level)
 
     def test_nat64_loopback_blocked_via_dns(self, monkeypatch) -> None:
@@ -1313,6 +1331,18 @@ class TestIPv6TransitionFormSSRFBypass:
     def test_6to4_metadata_blocked_via_dns(self, monkeypatch) -> None:
         """6to4 address embedding 169.254.169.254 must be blocked."""
         self._assert_blocked(monkeypatch, '2002:a9fe:a9fe::1', r'169\.254\.0\.0/16')
+
+    def test_ipv4_translated_loopback_blocked_via_dns(self, monkeypatch) -> None:
+        """IPv4-translated address embedding 127.0.0.1 must be blocked."""
+        self._assert_blocked(monkeypatch, '::ffff:0:7f00:1', r'127\.0\.0\.0/8')
+
+    def test_ipv4_translated_metadata_blocked_via_dns(self, monkeypatch) -> None:
+        """IPv4-translated address embedding 169.254.169.254 must be blocked."""
+        self._assert_blocked(monkeypatch, '::ffff:0:a9fe:a9fe', r'169\.254\.0\.0/16')
+
+    def test_ipv4_translated_rfc1918_blocked_via_dns(self, monkeypatch) -> None:
+        """IPv4-translated address embedding 10.0.0.5 must be blocked when block_private_ips=True."""
+        self._assert_blocked(monkeypatch, '::ffff:0:a00:5', r'10\.0\.0\.0/8', block_private=True)
 
     def test_teredo_loopback_blocked_via_dns(self, monkeypatch) -> None:
         """Teredo address with client 127.0.0.1 must be blocked."""
@@ -1367,6 +1397,29 @@ class TestIPv6TransitionFormSSRFBypass:
         v = URLSecurityValidator()
         with pytest.raises(TrestleError, match='cloud metadata endpoints'):
             v._check_metadata_endpoints('64:ff9b:1:0:a9:fea9:fe00:0')
+
+    def test_ipv4_translated_metadata_literal_url_blocked(self) -> None:
+        """IPv4-translated literal embedding 169.254.169.254 blocked by metadata check."""
+        v = URLSecurityValidator()
+        with pytest.raises(TrestleError, match='cloud metadata endpoints'):
+            v._check_metadata_endpoints('::ffff:0:a9fe:a9fe')
+
+    @pytest.mark.parametrize(
+        'addr, pattern',
+        [
+            ('::ffff:0:7f00:1', r'127\.0\.0\.0/8'),
+            ('::ffff:0:a9fe:a9fe', 'cloud metadata endpoints'),
+            ('::ffff:0:a00:5', r'10\.0\.0\.0/8'),
+        ],
+    )
+    @pytest.mark.parametrize('block_private', [False, True])
+    def test_ipv4_translated_literal_url_blocked(self, addr: str, pattern: str, block_private: bool) -> None:
+        """https://[::ffff:0:x:y]/ embedding loopback, metadata or RFC 1918 IPv4 must be blocked."""
+        if addr == '::ffff:0:a00:5' and not block_private:
+            pytest.skip('RFC 1918 is only blocked when block_private_ips=True')
+        v = URLSecurityValidator(block_private_ips=block_private)
+        with pytest.raises(TrestleError, match=pattern):
+            v.validate_url(f'https://[{addr}]/x')
 
     def test_nat64_local_use_literal_url_blocked_tier2(self) -> None:
         """https://[64:ff9b:1:0:a:0:100:0]/x blocked when block_private_ips=True."""

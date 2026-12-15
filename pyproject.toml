@@ -64,7 +64,7 @@ typing = [
     "types-PyYAML == 6.0.12.20261206",
     "types-paramiko == 5.1.0.20261125",
     "types-requests == 2.33.0.20261030",
-    "types-setuptools == 84.2.0.20261122",
+    "types-setuptools == 84.2.0.20261204",
 ]
 # Documentation website
 docs = [
@@ -75,7 +75,7 @@ docs = [
     "mkdocs-htmlproofer-plugin == 1.6.0",
     "mkdocs-material == 9.8.2",
     "mkdocs-minify-plugin == 0.8.0",
-    "mkdocs-git-revision-date-localized-plugin == 1.7.2",
+    "mkdocs-git-revision-date-localized-plugin == 1.8.0",
     "pymdown-extensions == 13.1.2",
     "livereload == 2.7.1",
     "pillow == 13.0.0",
@@ -87,7 +87,7 @@ dev = [
     "pre-commit == 4.7.0",
     "python-semantic-release == 10.7.0",
     "pylint == 4.2.0",
-    "datamodel-code-generator[http] == 0.104.0",
+    "datamodel-code-generator[http] == 0.111.0",
     "gitpython == 3.2.1",
 ]
 
