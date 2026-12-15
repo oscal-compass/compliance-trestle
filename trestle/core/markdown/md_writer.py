@@ -31,16 +31,16 @@ logger = logging.getLogger(__name__)
 class MDWriter:
     """Simple class to create markdown files."""
 
-    def __init__(self, file_path: pathlib.Path, header_comments_dict: Optional[Dict[str, str]] = None):
+    def __init__(self, file_path: Optional[pathlib.Path], header_comments_dict: Optional[Dict[str, str]] = None):
         """Initialize the class."""
         self._file_path = file_path
-        self._lines = []
+        self._lines: List[str] = []
         self._indent_level = 0
         self._indent_size = 2
         self._yaml_header = None
         self._header_comments_dict = header_comments_dict
 
-    def _current_indent_space(self):
+    def _current_indent_space(self) -> str:
         if self._indent_level <= 0:
             return ''
         return ' ' * (self._indent_level * self._indent_size)
@@ -52,11 +52,17 @@ class MDWriter:
     def _add_indent_level(self, delta: int) -> None:
         self._indent_level += delta
 
+    def _require_file_path(self) -> pathlib.Path:
+        """Return the file path, raising if this writer was created without one."""
+        if self._file_path is None:
+            raise TrestleError('This markdown writer has no file path, so it cannot access a file.')
+        return self._file_path
+
     def exists(self) -> bool:
         """Check if the file already exists."""
-        return self._file_path.exists()
+        return self._require_file_path().exists()
 
-    def add_yaml_header(self, header: dict) -> None:
+    def add_yaml_header(self, header: Dict[str, Any]) -> None:
         """Add the yaml header."""
         self._yaml_header = header
 
@@ -87,7 +93,7 @@ class MDWriter:
         self.new_paragraph()
         self.new_line(line)
 
-    def new_paragraph(self):
+    def new_paragraph(self) -> None:
         """Start a new paragraph."""
         self.new_line('')
 
@@ -124,7 +130,7 @@ class MDWriter:
                 self.new_list(item)
             self._add_indent_level(-1)
 
-    def new_table(self, table_list: List[List[str]], header: List[str]):
+    def new_table(self, table_list: List[List[str]], header: List[str]) -> None:
         """Add table to the markdown. All rows must be of equal length."""
         header_str = '| ' + ' | '.join(header) + ' |'
         sep_str = '|---' * len(header) + '|'
@@ -140,10 +146,11 @@ class MDWriter:
 
     def write_out(self) -> None:
         """Write out the markdown file."""
+        file_path = self._require_file_path()
         self._check_header()
         try:
-            self._file_path.parent.mkdir(exist_ok=True, parents=True)
-            with open(self._file_path, 'w', encoding=const.FILE_ENCODING) as f:
+            file_path.parent.mkdir(exist_ok=True, parents=True)
+            with open(file_path, 'w', encoding=const.FILE_ENCODING) as f:
                 # Make sure yaml header is written first
                 if self._yaml_header:
                     f.write('---\n')
@@ -159,7 +166,7 @@ class MDWriter:
             # insert helpful comments into the header happens after header is written out
             for tag, comment in as_dict(self._header_comments_dict).items():
                 if tag in as_dict(self._yaml_header):
-                    file_utils.insert_text_in_file(self._file_path, tag, comment)
+                    file_utils.insert_text_in_file(file_path, tag, comment)
         except OSError as e:
             logger.debug(f'md_writer error attempting to write out md file {self._file_path} {e}')
             raise TrestleError(f'Error attempting to write out md file {self._file_path} {e}')
