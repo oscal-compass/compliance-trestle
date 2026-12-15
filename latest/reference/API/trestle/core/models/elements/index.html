@@ -254,7 +254,9 @@
 <span class=normal>668</span>
 <span class=normal>669</span>
 <span class=normal>670</span>
-<span class=normal>671</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>Element</span><span class=p>:</span>
+<span class=normal>671</span>
+<span class=normal>672</span>
+<span class=normal>673</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>Element</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Element wrapper of an OSCAL model."""</span>
 
     <span class=n>IGNORE_WRAPPER_ALIAS</span> <span class=o>=</span> <span class=s1>'__'</span>
@@ -385,7 +387,9 @@
 
         <span class=k>return</span> <span class=n>model_obj</span>
 
-    <span class=k>def</span><span class=w> </span><span class=nf>set_at</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>element_path</span><span class=p>:</span> <span class=n>ElementPath</span><span class=p>,</span> <span class=n>sub_element</span><span class=p>:</span> <span class=n>OscalBaseModel</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=s1>'Element'</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>set_at</span><span class=p>(</span>
+        <span class=bp>self</span><span class=p>,</span> <span class=n>element_path</span><span class=p>:</span> <span class=n>ElementPath</span><span class=p>,</span> <span class=n>sub_element</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>Union</span><span class=p>[</span><span class=n>OscalBaseModel</span><span class=p>,</span> <span class=s1>'Element'</span><span class=p>,</span> <span class=n>List</span><span class=p>[</span><span class=n>Any</span><span class=p>]]]</span>
+    <span class=p>)</span> <span class=o>-&gt;</span> <span class=s1>'Element'</span><span class=p>:</span>
 <span class=w>        </span><span class=sd>"""Set a sub_element at the path in the current element.</span>
 
 <span class=sd>        Sub element can be Element, OscalBaseModel, list or None type</span>
@@ -511,12 +515,12 @@
             <span class=k>return</span> <span class=kc>False</span>
 
         <span class=k>return</span> <span class=bp>self</span><span class=o>.</span><span class=n>get</span><span class=p>()</span> <span class=o>==</span> <span class=n>other</span><span class=o>.</span><span class=n>get</span><span class=p>()</span>
-</code></pre></div></td></tr></table></div> </details> <div class="doc doc-children"> <h5 id=trestle.core.models.elements.Element-attributes>Attributes<a href=#trestle.core.models.elements.Element-attributes class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-attribute"> <h6 id=trestle.core.models.elements.Element.IGNORE_WRAPPER_ALIAS class="doc doc-heading"> <code class="highlight language-python"><span class=n>IGNORE_WRAPPER_ALIAS</span> <span class=o>=</span> <span class=s1>'__'</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small> <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small> </span> <a href=#trestle.core.models.elements.Element.IGNORE_WRAPPER_ALIAS class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> </div> </div> <h5 id=trestle.core.models.elements.Element-functions>Methods:<a href=#trestle.core.models.elements.Element-functions class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.__eq__ class="doc doc-heading"> <code class="highlight language-python"><span class=fm>__eq__</span><span class=p>(</span><span class=n>other</span><span class=p>)</span></code> <a href=#trestle.core.models.elements.Element.__eq__ class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Check that two elements are equal.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>666</span>
-<span class=normal>667</span>
-<span class=normal>668</span>
+</code></pre></div></td></tr></table></div> </details> <div class="doc doc-children"> <h5 id=trestle.core.models.elements.Element-attributes>Attributes<a href=#trestle.core.models.elements.Element-attributes class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-attribute"> <h6 id=trestle.core.models.elements.Element.IGNORE_WRAPPER_ALIAS class="doc doc-heading"> <code class="highlight language-python"><span class=n>IGNORE_WRAPPER_ALIAS</span> <span class=o>=</span> <span class=s1>'__'</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small> <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small> </span> <a href=#trestle.core.models.elements.Element.IGNORE_WRAPPER_ALIAS class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> </div> </div> <h5 id=trestle.core.models.elements.Element-functions>Methods:<a href=#trestle.core.models.elements.Element-functions class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.__eq__ class="doc doc-heading"> <code class="highlight language-python"><span class=fm>__eq__</span><span class=p>(</span><span class=n>other</span><span class=p>)</span></code> <a href=#trestle.core.models.elements.Element.__eq__ class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Check that two elements are equal.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>668</span>
 <span class=normal>669</span>
 <span class=normal>670</span>
-<span class=normal>671</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=fm>__eq__</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>other</span><span class=p>:</span> <span class=nb>object</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
+<span class=normal>671</span>
+<span class=normal>672</span>
+<span class=normal>673</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=fm>__eq__</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>other</span><span class=p>:</span> <span class=nb>object</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Check that two elements are equal."""</span>
     <span class=k>if</span> <span class=ow>not</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>other</span><span class=p>,</span> <span class=n>Element</span><span class=p>):</span>
         <span class=k>return</span> <span class=kc>False</span>
@@ -575,9 +579,9 @@
         <span class=n>wrapper_alias</span> <span class=o>=</span> <span class=n>str_utils</span><span class=o>.</span><span class=n>classname_to_alias</span><span class=p>(</span><span class=n>class_name</span><span class=p>,</span> <span class=n>AliasMode</span><span class=o>.</span><span class=n>JSON</span><span class=p>)</span>
 
     <span class=bp>self</span><span class=o>.</span><span class=n>_wrapper_alias</span><span class=p>:</span> <span class=nb>str</span> <span class=o>=</span> <span class=n>wrapper_alias</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.__str__ class="doc doc-heading"> <code class="highlight language-python"><span class=fm>__str__</span><span class=p>()</span></code> <a href=#trestle.core.models.elements.Element.__str__ class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Return string representation of element.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>662</span>
-<span class=normal>663</span>
-<span class=normal>664</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=fm>__str__</span><span class=p>(</span><span class=bp>self</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.__str__ class="doc doc-heading"> <code class="highlight language-python"><span class=fm>__str__</span><span class=p>()</span></code> <a href=#trestle.core.models.elements.Element.__str__ class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Return string representation of element.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>664</span>
+<span class=normal>665</span>
+<span class=normal>666</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=fm>__str__</span><span class=p>(</span><span class=bp>self</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Return string representation of element."""</span>
     <span class=k>return</span> <span class=nb>type</span><span class=p>(</span><span class=bp>self</span><span class=o>.</span><span class=n>_elem</span><span class=p>)</span><span class=o>.</span><span class=vm>__name__</span>
 </code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.get class="doc doc-heading"> <code class="highlight language-python"><span class=n>get</span><span class=p>()</span></code> <a href=#trestle.core.models.elements.Element.get class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Return the model object.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>463</span>
@@ -585,10 +589,10 @@
 <span class=normal>465</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>get</span><span class=p>(</span><span class=bp>self</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>OscalBaseModel</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Return the model object."""</span>
     <span class=k>return</span> <span class=bp>self</span><span class=o>.</span><span class=n>_elem</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.get_allowed_sub_element_types class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_allowed_sub_element_types</span><span class=p>()</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.get_allowed_sub_element_types class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the list of allowed sub element types.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>642</span>
-<span class=normal>643</span>
-<span class=normal>644</span>
-<span class=normal>645</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.get_allowed_sub_element_types class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_allowed_sub_element_types</span><span class=p>()</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.get_allowed_sub_element_types class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the list of allowed sub element types.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>644</span>
+<span class=normal>645</span>
+<span class=normal>646</span>
+<span class=normal>647</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>get_allowed_sub_element_types</span><span class=p>(</span><span class=bp>cls</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Get the list of allowed sub element types."""</span>
     <span class=k>return</span> <span class=bp>cls</span><span class=o>.</span><span class=n>_allowed_sub_element_types</span>
@@ -702,18 +706,16 @@
     <span class=n>preceding_path</span> <span class=o>=</span> <span class=n>element_path</span><span class=o>.</span><span class=n>get_preceding_path</span><span class=p>()</span>
     <span class=n>preceding_elm</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>OscalBaseModel</span><span class=p>]</span> <span class=o>=</span> <span class=bp>self</span><span class=o>.</span><span class=n>get_at</span><span class=p>(</span><span class=n>preceding_path</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>preceding_elm</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.get_sub_element_class class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_sub_element_class</span><span class=p>(</span><span class=n>parent_elm</span><span class=p>,</span> <span class=n>sub_element_name</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.get_sub_element_class class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the class of the sub-element.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>636</span>
-<span class=normal>637</span>
-<span class=normal>638</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.get_sub_element_class class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_sub_element_class</span><span class=p>(</span><span class=n>parent_elm</span><span class=p>,</span> <span class=n>sub_element_name</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.get_sub_element_class class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the class of the sub-element.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>638</span>
 <span class=normal>639</span>
-<span class=normal>640</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
+<span class=normal>640</span>
+<span class=normal>641</span>
+<span class=normal>642</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>get_sub_element_class</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>parent_elm</span><span class=p>:</span> <span class=n>OscalBaseModel</span><span class=p>,</span> <span class=n>sub_element_name</span><span class=p>:</span> <span class=nb>str</span><span class=p>):</span>
 <span class=w>    </span><span class=sd>"""Get the class of the sub-element."""</span>
     <span class=n>sub_element_class</span> <span class=o>=</span> <span class=n>parent_elm</span><span class=o>.</span><span class=vm>__class__</span><span class=o>.</span><span class=n>model_fields</span><span class=p>[</span><span class=n>sub_element_name</span><span class=p>]</span><span class=o>.</span><span class=n>annotation</span>
     <span class=k>return</span> <span class=n>sub_element_class</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.is_allowed_sub_element_type class="doc doc-heading"> <code class="highlight language-python"><span class=n>is_allowed_sub_element_type</span><span class=p>(</span><span class=n>elm</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.is_allowed_sub_element_type class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Check if is of allowed sub element type.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>647</span>
-<span class=normal>648</span>
-<span class=normal>649</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.is_allowed_sub_element_type class="doc doc-heading"> <code class="highlight language-python"><span class=n>is_allowed_sub_element_type</span><span class=p>(</span><span class=n>elm</span><span class=p>)</span></code> <span class="doc doc-labels"> <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small> </span> <a href=#trestle.core.models.elements.Element.is_allowed_sub_element_type class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Check if is of allowed sub element type.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>649</span>
 <span class=normal>650</span>
 <span class=normal>651</span>
 <span class=normal>652</span>
@@ -724,7 +726,9 @@
 <span class=normal>657</span>
 <span class=normal>658</span>
 <span class=normal>659</span>
-<span class=normal>660</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
+<span class=normal>660</span>
+<span class=normal>661</span>
+<span class=normal>662</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
 <span class=k>def</span><span class=w> </span><span class=nf>is_allowed_sub_element_type</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>elm</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Check if is of allowed sub element type."""</span>
     <span class=c1># FIXME: The following logic does not use the _allowed_sub_element_types being defined for the class</span>
@@ -793,7 +797,11 @@
 <span class=normal>598</span>
 <span class=normal>599</span>
 <span class=normal>600</span>
-<span class=normal>601</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>set_at</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>element_path</span><span class=p>:</span> <span class=n>ElementPath</span><span class=p>,</span> <span class=n>sub_element</span><span class=p>:</span> <span class=n>OscalBaseModel</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=s1>'Element'</span><span class=p>:</span>
+<span class=normal>601</span>
+<span class=normal>602</span>
+<span class=normal>603</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>set_at</span><span class=p>(</span>
+    <span class=bp>self</span><span class=p>,</span> <span class=n>element_path</span><span class=p>:</span> <span class=n>ElementPath</span><span class=p>,</span> <span class=n>sub_element</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>Union</span><span class=p>[</span><span class=n>OscalBaseModel</span><span class=p>,</span> <span class=s1>'Element'</span><span class=p>,</span> <span class=n>List</span><span class=p>[</span><span class=n>Any</span><span class=p>]]]</span>
+<span class=p>)</span> <span class=o>-&gt;</span> <span class=s1>'Element'</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Set a sub_element at the path in the current element.</span>
 
 <span class=sd>    Sub element can be Element, OscalBaseModel, list or None type</span>
@@ -849,9 +857,7 @@
 
     <span class=c1># returning self will allow to do 'chaining' of commands after set</span>
     <span class=k>return</span> <span class=bp>self</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.to_json class="doc doc-heading"> <code class="highlight language-python"><span class=n>to_json</span><span class=p>(</span><span class=n>pretty</span><span class=o>=</span><span class=kc>True</span><span class=p>)</span></code> <a href=#trestle.core.models.elements.Element.to_json class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Convert into JSON string.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>616</span>
-<span class=normal>617</span>
-<span class=normal>618</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.to_json class="doc doc-heading"> <code class="highlight language-python"><span class=n>to_json</span><span class=p>(</span><span class=n>pretty</span><span class=o>=</span><span class=kc>True</span><span class=p>)</span></code> <a href=#trestle.core.models.elements.Element.to_json class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Convert into JSON string.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>618</span>
 <span class=normal>619</span>
 <span class=normal>620</span>
 <span class=normal>621</span>
@@ -867,7 +873,9 @@
 <span class=normal>631</span>
 <span class=normal>632</span>
 <span class=normal>633</span>
-<span class=normal>634</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>to_json</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>pretty</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>True</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
+<span class=normal>634</span>
+<span class=normal>635</span>
+<span class=normal>636</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>to_json</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>pretty</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>True</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Convert into JSON string."""</span>
     <span class=k>if</span> <span class=bp>self</span><span class=o>.</span><span class=n>_wrapper_alias</span> <span class=o>==</span> <span class=bp>self</span><span class=o>.</span><span class=n>IGNORE_WRAPPER_ALIAS</span><span class=p>:</span>
         <span class=n>json_data</span> <span class=o>=</span> <span class=bp>self</span><span class=o>.</span><span class=n>_elem</span><span class=o>.</span><span class=n>oscal_serialize_json</span><span class=p>(</span><span class=n>pretty</span><span class=o>=</span><span class=n>pretty</span><span class=p>,</span> <span class=n>wrapped</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span>
@@ -886,9 +894,7 @@
             <span class=n>wrapped_model</span> <span class=o>=</span> <span class=n>wrapper_model</span><span class=o>.</span><span class=n>model_construct</span><span class=p>(</span><span class=o>**</span><span class=p>{</span><span class=bp>self</span><span class=o>.</span><span class=n>_wrapper_alias</span><span class=p>:</span> <span class=bp>self</span><span class=o>.</span><span class=n>_elem</span><span class=p>})</span>
             <span class=n>json_data</span> <span class=o>=</span> <span class=n>wrapped_model</span><span class=o>.</span><span class=n>oscal_serialize_json</span><span class=p>(</span><span class=n>pretty</span><span class=o>=</span><span class=n>pretty</span><span class=p>,</span> <span class=n>wrapped</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span>
     <span class=k>return</span> <span class=n>json_data</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.to_yaml class="doc doc-heading"> <code class="highlight language-python"><span class=n>to_yaml</span><span class=p>()</span></code> <a href=#trestle.core.models.elements.Element.to_yaml class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Convert into YAML string.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>603</span>
-<span class=normal>604</span>
-<span class=normal>605</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.models.elements.Element.to_yaml class="doc doc-heading"> <code class="highlight language-python"><span class=n>to_yaml</span><span class=p>()</span></code> <a href=#trestle.core.models.elements.Element.to_yaml class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Convert into YAML string.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/models/elements.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>605</span>
 <span class=normal>606</span>
 <span class=normal>607</span>
 <span class=normal>608</span>
@@ -897,7 +903,9 @@
 <span class=normal>611</span>
 <span class=normal>612</span>
 <span class=normal>613</span>
-<span class=normal>614</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>to_yaml</span><span class=p>(</span><span class=bp>self</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
+<span class=normal>614</span>
+<span class=normal>615</span>
+<span class=normal>616</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>to_yaml</span><span class=p>(</span><span class=bp>self</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>str</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Convert into YAML string."""</span>
     <span class=n>yaml</span> <span class=o>=</span> <span class=n>YAML</span><span class=p>(</span><span class=n>typ</span><span class=o>=</span><span class=s1>'safe'</span><span class=p>)</span>
     <span class=n>yaml</span><span class=o>.</span><span class=n>default_flow_style</span> <span class=o>=</span> <span class=kc>False</span>
