@@ -791,7 +791,10 @@ class SSPFilter(AuthorCommonCommand):
 
     @staticmethod
     def _status_matches(by_comp: ossp.ByComponent, statuses: List[str]) -> bool:
-        # implementation-status is optional on by-component, and a missing one matches no status
+        """Check whether a by-component's implementation status is one of the requested statuses.
+
+        implementation-status is optional on a by-component, and a missing one matches no status.
+        """
         if by_comp.implementation_status is None:
             return False
         return by_comp.implementation_status.state in statuses
