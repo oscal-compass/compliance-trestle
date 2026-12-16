@@ -171,7 +171,7 @@ def _test_oscal_profile_to_osco_profile_execute_common(tmp_path, config):
 
 
 @set_cwd_unsafe(root_dir)
-def test_oscal_profile_to_osco_profile_execute_bogus_profile(tmp_path):
+def test_oscal_profile_to_osco_profile_execute_bogus_profile(tmp_path, caplog):
     """Test execute call bogus profile."""
     config = setup_config('tests/data/tasks/oscal-profile-to-osco-profile/oscal-profile-to-osco-profile-bogus.config')
     section = config['task.oscal-profile-to-osco-profile']
@@ -179,6 +179,7 @@ def test_oscal_profile_to_osco_profile_execute_bogus_profile(tmp_path):
     tgt = oscal_profile_to_osco_profile.ProfileToOsco(section)
     retval = tgt.execute()
     assert retval == TaskOutcome.FAILURE
+    assert caplog.messages[-1].endswith('bogus-profile.json not found')
 
 
 @set_cwd_unsafe(root_dir)
