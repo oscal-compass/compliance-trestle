@@ -624,7 +624,7 @@ class ProfileInherit(AuthorCommonCommand):
             if comp.export.provided is None:
                 return False
 
-            if comp.implementation_status.state != const.STATUS_IMPLEMENTED:
+            if comp.implementation_status is None or comp.implementation_status.state != const.STATUS_IMPLEMENTED:
                 return False
 
         return True

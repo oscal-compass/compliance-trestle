@@ -14,6 +14,7 @@
 """Regression coverage for supported UUID versions in resource references."""
 
 import pathlib
+import time
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
@@ -62,6 +63,29 @@ def test_find_uuid_refs_supported_versions(references: list[str], expected: set[
     )
 
     assert ModelUtils.find_uuid_refs(catalog) == expected
+
+
+def test_find_uuid_refs_redos() -> None:
+    """Test find_uuid_refs regex performance against ReDoS with unclosed brackets."""
+    payload = '[' * 32000
+    control = {'id': 'ac-1', 'title': 'Evidence control', 'parts': [{'name': 'statement', 'prose': payload}]}
+    catalog = Catalog.model_validate(
+        {
+            'uuid': 'abcdef01-2345-4abc-8def-0123456789ab',
+            'metadata': {
+                'title': 'UUID reference versions',
+                'last-modified': '2026-12-13T00:00:00Z',
+                'version': '1',
+                'oscal-version': OSCAL_VERSION,
+            },
+            'controls': [control],
+        }
+    )
+    t0 = time.perf_counter()
+    refs = ModelUtils.find_uuid_refs(catalog)
+    elapsed = time.perf_counter() - t0
+    assert refs == set()
+    assert elapsed < 1.0
 
 
 @pytest.mark.parametrize('version', [4, 5])

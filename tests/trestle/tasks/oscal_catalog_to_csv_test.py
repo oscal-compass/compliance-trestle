@@ -17,6 +17,7 @@
 import configparser
 import csv
 import pathlib
+import time
 from typing import Dict, List
 
 from _pytest.monkeypatch import MonkeyPatch
@@ -283,3 +284,18 @@ def test_duplicate(tmp_path: pathlib.Path, monkeypatch: MonkeyPatch):
         tgt = oscal_catalog_to_csv.OscalCatalogToCsv(section)
         retval = tgt.execute()
         assert retval == TaskOutcome.FAILURE
+
+
+@set_cwd_unsafe(root_dir)
+def test_resolve_parms_redos(tmp_path: pathlib.Path):
+    """Test parameter resolution regex performance against ReDoS with unclosed braces."""
+    _, section = _get_config_section_init(tmp_path, CONFIG_LIST[0])
+    ipth = pathlib.Path(section['input-file'])
+    catalog_helper = oscal_catalog_to_csv.CatalogHelper(ipth)
+    control = next(catalog_helper.get_controls())
+    payload = '{{' * 32000
+    t0 = time.perf_counter()
+    rtext = catalog_helper._resolve_parms_for_control(control, payload)
+    elapsed = time.perf_counter() - t0
+    assert rtext == payload
+    assert elapsed < 1.0
