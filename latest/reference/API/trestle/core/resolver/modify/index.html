@@ -368,7 +368,12 @@
 <span class=normal>379</span>
 <span class=normal>380</span>
 <span class=normal>381</span>
-<span class=normal>382</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>Modify</span><span class=p>(</span><span class=n>Pipeline</span><span class=o>.</span><span class=n>Filter</span><span class=p>):</span>
+<span class=normal>382</span>
+<span class=normal>383</span>
+<span class=normal>384</span>
+<span class=normal>385</span>
+<span class=normal>386</span>
+<span class=normal>387</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>Modify</span><span class=p>(</span><span class=n>Pipeline</span><span class=o>.</span><span class=n>Filter</span><span class=p>):</span>
 <span class=w>    </span><span class=sd>"""Modify the controls based on the profile."""</span>
 
     <span class=k>def</span><span class=w> </span><span class=fm>__init__</span><span class=p>(</span>
@@ -397,17 +402,25 @@
         <span class=n>logger</span><span class=o>.</span><span class=n>debug</span><span class=p>(</span><span class=sa>f</span><span class=s1>'modify initialize filter with profile </span><span class=si>{</span><span class=n>profile</span><span class=o>.</span><span class=n>metadata</span><span class=o>.</span><span class=n>title</span><span class=si>}</span><span class=s1>'</span><span class=p>)</span>
 
     <span class=nd>@staticmethod</span>
-    <span class=k>def</span><span class=w> </span><span class=nf>_add_adds_to_part</span><span class=p>(</span><span class=n>part</span><span class=p>:</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>,</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>,</span> <span class=n>added_parts</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>_add_adds_to_part</span><span class=p>(</span><span class=n>part</span><span class=p>:</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>,</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
         <span class=k>for</span> <span class=n>attr</span> <span class=ow>in</span> <span class=p>[</span><span class=s1>'params'</span><span class=p>,</span> <span class=s1>'props'</span><span class=p>,</span> <span class=s1>'parts'</span><span class=p>,</span> <span class=s1>'links'</span><span class=p>]:</span>
-            <span class=c1># don't add parts if already added earlier</span>
-            <span class=k>if</span> <span class=n>added_parts</span> <span class=ow>and</span> <span class=n>attr</span> <span class=o>==</span> <span class=s1>'parts'</span><span class=p>:</span>
-                <span class=k>continue</span>
             <span class=n>add_list</span> <span class=o>=</span> <span class=nb>getattr</span><span class=p>(</span><span class=n>add</span><span class=p>,</span> <span class=n>attr</span><span class=p>,</span> <span class=kc>None</span><span class=p>)</span>
             <span class=k>if</span> <span class=n>add_list</span><span class=p>:</span>
                 <span class=n>Modify</span><span class=o>.</span><span class=n>_add_attr_to_part</span><span class=p>(</span><span class=n>part</span><span class=p>,</span> <span class=n>add_list</span><span class=p>[:],</span> <span class=n>attr</span><span class=p>,</span> <span class=n>add</span><span class=o>.</span><span class=n>position</span><span class=p>)</span>
 
     <span class=nd>@staticmethod</span>
-    <span class=k>def</span><span class=w> </span><span class=nf>_add_to_list</span><span class=p>(</span><span class=n>parts_list</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>],</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>_add_adds_outside_part</span><span class=p>(</span><span class=n>parent</span><span class=p>:</span> <span class=n>Union</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>],</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
+<span class=w>        </span><span class=sd>"""Add the params, props and links of a before or after add to the parent of its target."""</span>
+        <span class=k>for</span> <span class=n>attr</span> <span class=ow>in</span> <span class=p>[</span><span class=s1>'params'</span><span class=p>,</span> <span class=s1>'props'</span><span class=p>,</span> <span class=s1>'links'</span><span class=p>]:</span>
+            <span class=n>add_list</span> <span class=o>=</span> <span class=nb>getattr</span><span class=p>(</span><span class=n>add</span><span class=p>,</span> <span class=n>attr</span><span class=p>,</span> <span class=kc>None</span><span class=p>)</span>
+            <span class=k>if</span> <span class=n>add_list</span><span class=p>:</span>
+                <span class=k>if</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>parent</span><span class=p>,</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>):</span>
+                    <span class=n>Modify</span><span class=o>.</span><span class=n>_add_attr_to_control</span><span class=p>(</span><span class=n>parent</span><span class=p>,</span> <span class=n>add_list</span><span class=p>[:],</span> <span class=n>attr</span><span class=p>,</span> <span class=kc>None</span><span class=p>)</span>
+                <span class=k>else</span><span class=p>:</span>
+                    <span class=n>Modify</span><span class=o>.</span><span class=n>_add_attr_to_part</span><span class=p>(</span><span class=n>parent</span><span class=p>,</span> <span class=n>add_list</span><span class=p>[:],</span> <span class=n>attr</span><span class=p>,</span> <span class=kc>None</span><span class=p>)</span>
+
+    <span class=nd>@staticmethod</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>_add_to_list</span><span class=p>(</span><span class=n>parts_list</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>],</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>,</span> <span class=n>parent</span><span class=p>:</span> <span class=n>Union</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
 <span class=w>        </span><span class=sd>"""Add the contents of the add according to its by_id and position.</span>
 
 <span class=sd>        Return True on success or False if id needed and not found.</span>
@@ -415,37 +428,34 @@
 <span class=sd>        This is only called when by_id is not None.</span>
 <span class=sd>        The add will be inserted if the id is found, or return False if not.</span>
 <span class=sd>        This allows a separate recursive routine to search sub-lists for the id.</span>
-<span class=sd>        Position before/after will put the item adjacent to the target in the same list as target</span>
+<span class=sd>        Position before/after will put the parts adjacent to the target in the same list as target,</span>
+<span class=sd>        and the other contents in the parent that owns that list, since they are added outside the target</span>
 <span class=sd>        Position starting/ending will put the item within the target itself</span>
 <span class=sd>        """</span>
-        <span class=c1># Test here for matched by_id attribute.</span>
-        <span class=n>added_parts</span> <span class=o>=</span> <span class=kc>False</span>
-        <span class=k>for</span> <span class=n>index</span> <span class=ow>in</span> <span class=nb>range</span><span class=p>(</span><span class=nb>len</span><span class=p>(</span><span class=n>parts_list</span><span class=p>)):</span>
+        <span class=k>for</span> <span class=n>index</span><span class=p>,</span> <span class=n>target</span> <span class=ow>in</span> <span class=nb>enumerate</span><span class=p>(</span><span class=n>parts_list</span><span class=p>):</span>
             <span class=c1># find the matching part</span>
-            <span class=k>if</span> <span class=n>parts_list</span><span class=p>[</span><span class=n>index</span><span class=p>]</span><span class=o>.</span><span class=n>id</span> <span class=o>==</span> <span class=n>add</span><span class=o>.</span><span class=n>by_id</span><span class=p>:</span>
-                <span class=k>if</span> <span class=n>add</span><span class=o>.</span><span class=n>position</span> <span class=o>==</span> <span class=n>prof</span><span class=o>.</span><span class=n>PositionValidValues</span><span class=o>.</span><span class=n>after</span><span class=p>:</span>
+            <span class=k>if</span> <span class=n>target</span><span class=o>.</span><span class=n>id</span> <span class=o>==</span> <span class=n>add</span><span class=o>.</span><span class=n>by_id</span><span class=p>:</span>
+                <span class=k>if</span> <span class=n>add</span><span class=o>.</span><span class=n>position</span> <span class=ow>in</span> <span class=p>[</span><span class=n>prof</span><span class=o>.</span><span class=n>PositionValidValues</span><span class=o>.</span><span class=n>before</span><span class=p>,</span> <span class=n>prof</span><span class=o>.</span><span class=n>PositionValidValues</span><span class=o>.</span><span class=n>after</span><span class=p>]:</span>
+                    <span class=n>insert_index</span> <span class=o>=</span> <span class=n>index</span> <span class=k>if</span> <span class=n>add</span><span class=o>.</span><span class=n>position</span> <span class=o>==</span> <span class=n>prof</span><span class=o>.</span><span class=n>PositionValidValues</span><span class=o>.</span><span class=n>before</span> <span class=k>else</span> <span class=n>index</span> <span class=o>+</span> <span class=mi>1</span>
                     <span class=k>for</span> <span class=n>offset</span><span class=p>,</span> <span class=n>new_item</span> <span class=ow>in</span> <span class=nb>enumerate</span><span class=p>(</span><span class=n>as_list</span><span class=p>(</span><span class=n>add</span><span class=o>.</span><span class=n>parts</span><span class=p>)):</span>
-                        <span class=n>parts_list</span><span class=o>.</span><span class=n>insert</span><span class=p>(</span><span class=n>index</span> <span class=o>+</span> <span class=mi>1</span> <span class=o>+</span> <span class=n>offset</span><span class=p>,</span> <span class=n>new_item</span><span class=p>)</span>
-                    <span class=n>added_parts</span> <span class=o>=</span> <span class=kc>True</span>
-                <span class=k>elif</span> <span class=n>add</span><span class=o>.</span><span class=n>position</span> <span class=o>==</span> <span class=n>prof</span><span class=o>.</span><span class=n>PositionValidValues</span><span class=o>.</span><span class=n>before</span><span class=p>:</span>
-                    <span class=k>for</span> <span class=n>offset</span><span class=p>,</span> <span class=n>new_item</span> <span class=ow>in</span> <span class=nb>enumerate</span><span class=p>(</span><span class=n>as_list</span><span class=p>(</span><span class=n>add</span><span class=o>.</span><span class=n>parts</span><span class=p>)):</span>
-                        <span class=n>parts_list</span><span class=o>.</span><span class=n>insert</span><span class=p>(</span><span class=n>index</span> <span class=o>+</span> <span class=n>offset</span><span class=p>,</span> <span class=n>new_item</span><span class=p>)</span>
-                    <span class=n>added_parts</span> <span class=o>=</span> <span class=kc>True</span>
-                <span class=c1># if starting or ending or None, the adds go directly into this part according to type</span>
-                <span class=n>Modify</span><span class=o>.</span><span class=n>_add_adds_to_part</span><span class=p>(</span><span class=n>parts_list</span><span class=p>[</span><span class=n>index</span><span class=p>],</span> <span class=n>add</span><span class=p>,</span> <span class=n>added_parts</span><span class=p>)</span>
+                        <span class=n>parts_list</span><span class=o>.</span><span class=n>insert</span><span class=p>(</span><span class=n>insert_index</span> <span class=o>+</span> <span class=n>offset</span><span class=p>,</span> <span class=n>new_item</span><span class=p>)</span>
+                    <span class=n>Modify</span><span class=o>.</span><span class=n>_add_adds_outside_part</span><span class=p>(</span><span class=n>parent</span><span class=p>,</span> <span class=n>add</span><span class=p>)</span>
+                <span class=k>else</span><span class=p>:</span>
+                    <span class=c1># if starting or ending or None, the adds go directly into this part according to type</span>
+                    <span class=n>Modify</span><span class=o>.</span><span class=n>_add_adds_to_part</span><span class=p>(</span><span class=n>target</span><span class=p>,</span> <span class=n>add</span><span class=p>)</span>
                 <span class=k>return</span> <span class=kc>True</span>
         <span class=k>return</span> <span class=kc>False</span>
 
     <span class=nd>@staticmethod</span>
-    <span class=k>def</span><span class=w> </span><span class=nf>_add_to_parts</span><span class=p>(</span><span class=n>parts</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>],</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>_add_to_parts</span><span class=p>(</span><span class=n>parts</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>],</span> <span class=n>add</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Add</span><span class=p>,</span> <span class=n>parent</span><span class=p>:</span> <span class=n>Union</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=nb>bool</span><span class=p>:</span>
 <span class=w>        </span><span class=sd>"""</span>
 <span class=sd>        Add the add to the parts.</span>
 
 <span class=sd>        This is only called if add.by_id is not None.</span>
 <span class=sd>        """</span>
-        <span class=k>if</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_list</span><span class=p>(</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>):</span>
+        <span class=k>if</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_list</span><span class=p>(</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>,</span> <span class=n>parent</span><span class=p>):</span>
             <span class=k>return</span> <span class=kc>True</span>
-        <span class=k>return</span> <span class=nb>any</span><span class=p>(</span><span class=n>part</span><span class=o>.</span><span class=n>parts</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span> <span class=ow>and</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_parts</span><span class=p>(</span><span class=n>part</span><span class=o>.</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>)</span> <span class=k>for</span> <span class=n>part</span> <span class=ow>in</span> <span class=n>parts</span><span class=p>)</span>
+        <span class=k>return</span> <span class=nb>any</span><span class=p>(</span><span class=n>part</span><span class=o>.</span><span class=n>parts</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span> <span class=ow>and</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_parts</span><span class=p>(</span><span class=n>part</span><span class=o>.</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>,</span> <span class=n>part</span><span class=p>)</span> <span class=k>for</span> <span class=n>part</span> <span class=ow>in</span> <span class=n>parts</span><span class=p>)</span>
 
     <span class=nd>@staticmethod</span>
     <span class=k>def</span><span class=w> </span><span class=nf>_add_attr_to_part</span><span class=p>(</span><span class=n>part</span><span class=p>:</span> <span class=n>common</span><span class=o>.</span><span class=n>Part</span><span class=p>,</span> <span class=n>items</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=n>OBT</span><span class=p>],</span> <span class=n>attr</span><span class=p>:</span> <span class=nb>str</span><span class=p>,</span> <span class=n>position</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
@@ -529,7 +539,7 @@
         <span class=k>else</span><span class=p>:</span>
             <span class=c1># this is only called if add.by_id is not None</span>
             <span class=n>parts</span> <span class=o>=</span> <span class=n>as_list</span><span class=p>(</span><span class=n>control</span><span class=o>.</span><span class=n>parts</span><span class=p>)</span>
-            <span class=k>if</span> <span class=ow>not</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_parts</span><span class=p>(</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>):</span>
+            <span class=k>if</span> <span class=ow>not</span> <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_parts</span><span class=p>(</span><span class=n>parts</span><span class=p>,</span> <span class=n>add</span><span class=p>,</span> <span class=n>control</span><span class=p>):</span>
                 <span class=n>logger</span><span class=o>.</span><span class=n>warning</span><span class=p>(</span><span class=sa>f</span><span class=s1>'Could not find id for add in control </span><span class=si>{</span><span class=n>control</span><span class=o>.</span><span class=n>id</span><span class=si>}</span><span class=s1>: </span><span class=si>{</span><span class=n>add</span><span class=o>.</span><span class=n>by_id</span><span class=si>}</span><span class=s1>'</span><span class=p>)</span>
             <span class=n>control</span><span class=o>.</span><span class=n>parts</span> <span class=o>=</span> <span class=n>none_if_empty</span><span class=p>(</span><span class=n>parts</span><span class=p>)</span>
         <span class=n>Modify</span><span class=o>.</span><span class=n>_add_to_trestle_props</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>add</span><span class=p>)</span>
@@ -765,13 +775,13 @@
     <span class=bp>self</span><span class=o>.</span><span class=n>_value_assigned_prefix</span> <span class=o>=</span> <span class=n>value_assigned_prefix</span>
     <span class=bp>self</span><span class=o>.</span><span class=n>_value_not_assigned_prefix</span> <span class=o>=</span> <span class=n>value_not_assigned_prefix</span>
     <span class=n>logger</span><span class=o>.</span><span class=n>debug</span><span class=p>(</span><span class=sa>f</span><span class=s1>'modify initialize filter with profile </span><span class=si>{</span><span class=n>profile</span><span class=o>.</span><span class=n>metadata</span><span class=o>.</span><span class=n>title</span><span class=si>}</span><span class=s1>'</span><span class=p>)</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.resolver.modify.Modify.process class="doc doc-heading"> <code class="highlight language-python"><span class=n>process</span><span class=p>(</span><span class=n>catalog_iter</span><span class=p>)</span></code> <a href=#trestle.core.resolver.modify.Modify.process class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Make the modifications to the controls based on the profile.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/resolver/modify.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>376</span>
-<span class=normal>377</span>
-<span class=normal>378</span>
-<span class=normal>379</span>
-<span class=normal>380</span>
-<span class=normal>381</span>
-<span class=normal>382</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>process</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>catalog_iter</span><span class=p>:</span> <span class=n>Iterator</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Catalog</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>Iterator</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Catalog</span><span class=p>]:</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.resolver.modify.Modify.process class="doc doc-heading"> <code class="highlight language-python"><span class=n>process</span><span class=p>(</span><span class=n>catalog_iter</span><span class=p>)</span></code> <a href=#trestle.core.resolver.modify.Modify.process class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Make the modifications to the controls based on the profile.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/resolver/modify.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>381</span>
+<span class=normal>382</span>
+<span class=normal>383</span>
+<span class=normal>384</span>
+<span class=normal>385</span>
+<span class=normal>386</span>
+<span class=normal>387</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>process</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>catalog_iter</span><span class=p>:</span> <span class=n>Iterator</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Catalog</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>Iterator</span><span class=p>[</span><span class=n>cat</span><span class=o>.</span><span class=n>Catalog</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Make the modifications to the controls based on the profile."""</span>
     <span class=n>catalog</span> <span class=o>=</span> <span class=nb>next</span><span class=p>(</span><span class=n>catalog_iter</span><span class=p>)</span>
     <span class=n>logger</span><span class=o>.</span><span class=n>debug</span><span class=p>(</span>
