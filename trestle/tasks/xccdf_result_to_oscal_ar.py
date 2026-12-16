@@ -24,6 +24,7 @@ from trestle.common import const
 from trestle.tasks.base_task import TaskBase
 from trestle.tasks.base_task import TaskOutcome
 from trestle.transforms.implementations.xccdf import XccdfTransformer
+from trestle.transforms.results import Results
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +156,7 @@ class XccdfResultToOscalAR(TaskBase):
         description = self._config.get('description', default_description)
         type_ = self._config.get('type', default_type)
         # property-name-to-class
-        tags = self._get_tags()
+        tags = self._get_tags(self._config)
         # config optional timestamp
         timestamp = self._config.get('timestamp')
         if timestamp is not None:
@@ -189,10 +190,10 @@ class XccdfResultToOscalAR(TaskBase):
             self._show_analysis(xccdf_transformer)
         return TaskOutcome(mode + 'success')
 
-    def _get_tags(self) -> Dict:
+    def _get_tags(self, config: configparser.SectionProxy) -> Dict[str, str]:
         """Get property name to class tags, if any."""
         tags = {}
-        data = self._config.get('property-name-to-class')
+        data = config.get('property-name-to-class')
         if data is not None:
             for item in data.split(','):
                 item = item.strip()
@@ -203,7 +204,7 @@ class XccdfResultToOscalAR(TaskBase):
                     tags[name] = value
         return tags
 
-    def _read_file(self, ifile: str) -> str:
+    def _read_file(self, ifile: pathlib.Path) -> str:
         """Read raw input file."""
         if not self._simulate and self._verbose:
             logger.info(f'input: {ifile}')
@@ -211,12 +212,12 @@ class XccdfResultToOscalAR(TaskBase):
             blob = fp.read()
         return blob
 
-    def _write_file(self, result: str, ofile: str) -> None:
+    def _write_file(self, result: Results, ofile: pathlib.Path) -> None:
         """Write oscal results file."""
         if not self._simulate:
             if self._verbose:
                 logger.info(f'output: {ofile}')
-            result.oscal_write(pathlib.Path(ofile))
+            result.oscal_write(ofile)
 
     def _show_analysis(self, xccdf_transformer: XccdfTransformer) -> None:
         """Show analysis."""
