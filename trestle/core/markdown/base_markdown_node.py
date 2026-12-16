@@ -21,7 +21,7 @@ import logging
 import math
 import re
 from abc import abstractmethod
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Self, Tuple
 
 import trestle.core.markdown.markdown_const as md_const
 from trestle.common.err import TrestleError
@@ -55,7 +55,7 @@ class BaseMarkdownNode:
         self.starting_line = starting_line
 
     @classmethod
-    def build_tree_from_markdown(cls, lines: List[str]) -> BaseMarkdownNode:
+    def build_tree_from_markdown(cls, lines: List[str]) -> Self:
         """Construct a tree out of the given markdown."""
         ob = cls.__new__(cls)
         start_level = ob._get_max_header_lvl(lines)
