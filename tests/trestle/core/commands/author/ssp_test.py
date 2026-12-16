@@ -937,6 +937,71 @@ def test_ssp_filter(tmp_trestle_dir: pathlib.Path) -> None:
     assert ssp_filter._run(args) == 1
 
 
+def test_ssp_filter_by_comp_without_implementation_status(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test filtering by implementation status when some by_components have none."""
+    gen_args, _ = setup_for_ssp(tmp_trestle_dir, prof_name, ssp_name)
+    assert SSPGenerate()._run(gen_args) == 0
+    args = argparse.Namespace(
+        trestle_root=tmp_trestle_dir,
+        markdown=ssp_name,
+        output=ssp_name,
+        verbose=0,
+        name=None,
+        version=None,
+        regenerate=False,
+        compdefs=gen_args.compdefs,
+    )
+    assert SSPAssemble()._run(args) == 0
+
+    ssp, ssp_path = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, ssp_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    imp_reqs = ssp.control_implementation.implemented_requirements
+    for imp_req in imp_reqs:
+        for by_comp in list_utils.as_list(imp_req.by_components):
+            by_comp.implementation_status = None
+    # strip the status from an implemented control too, so the filter should drop it entirely
+    dropped = next(
+        imp_req
+        for imp_req in imp_reqs
+        for statement in list_utils.as_list(imp_req.statements)
+        for by_comp in list_utils.as_list(statement.by_components)
+        if by_comp.implementation_status.state == 'implemented'
+    )
+    dropped_control_id = dropped.control_id
+    for statement in list_utils.as_list(dropped.statements):
+        for by_comp in list_utils.as_list(statement.by_components):
+            by_comp.implementation_status = None
+    ssp.oscal_write(ssp_path)
+
+    filtered_name = 'filtered_ssp'
+    args = argparse.Namespace(
+        trestle_root=tmp_trestle_dir,
+        name=ssp_name,
+        profile=None,
+        output=filtered_name,
+        verbose=0,
+        regenerate=False,
+        version=None,
+        components=None,
+        implementation_status='implemented',
+        control_origination=None,
+    )
+    assert SSPFilter()._run(args) == 0
+
+    ssp, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, filtered_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    imp_reqs = ssp.control_implementation.implemented_requirements
+    assert imp_reqs
+    assert dropped_control_id not in [imp_req.control_id for imp_req in imp_reqs]
+    for imp_req in imp_reqs:
+        assert imp_req.by_components is None
+        for statement in list_utils.as_list(imp_req.statements):
+            for by_comp in list_utils.as_list(statement.by_components):
+                assert by_comp.implementation_status.state == 'implemented'
+
+
 def test_ssp_filter_control_origination(tmp_trestle_dir: pathlib.Path) -> None:
     """Test the ssp filter when filtering by control origination."""
     gen_args, _ = setup_for_ssp(tmp_trestle_dir, prof_name, ssp_name)
