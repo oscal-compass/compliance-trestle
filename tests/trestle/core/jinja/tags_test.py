@@ -18,11 +18,12 @@
 import pathlib
 from datetime import date
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import DictLoader, Environment, FileSystemLoader
 
 import pytest
 
 import trestle.core.jinja.tags as tres_jinja
+from trestle.common.err import TrestleError
 from trestle.core.markdown import markdown_const
 
 JINJA_MD = 'jinja_markdown_include'
@@ -99,3 +100,26 @@ def test_jinja_datestamp_invalid(testdata_dir: pathlib.Path) -> None:
     jinja_env = Environment(loader=FileSystemLoader(jinja_md_dir), extensions=[tres_jinja.MDDatestamp])
     with pytest.raises(Exception):
         _ = jinja_env.get_template('MDDatestamp_invalid.jinja.md')
+
+
+def test_mdsection_include_without_loader_raises() -> None:
+    """Test mdsection_include raises TrestleError when Jinja environment has no template loader."""
+    jinja_env = Environment(extensions=[tres_jinja.MDSectionInclude])
+    with pytest.raises(TrestleError, match='Cannot include "a.md": the Jinja environment has no template loader.'):
+        jinja_env.from_string("{% mdsection_include 'a.md' '# Title' %}")
+
+
+def test_md_clean_include_without_loader_raises() -> None:
+    """Test md_clean_include raises TrestleError when Jinja environment has no template loader."""
+    jinja_env = Environment(extensions=[tres_jinja.MDCleanInclude])
+    with pytest.raises(TrestleError, match='Cannot include "a.md": the Jinja environment has no template loader.'):
+        jinja_env.from_string("{% md_clean_include 'a.md' %}")
+
+
+def test_mdsection_include_missing_section_with_heading_level() -> None:
+    """Test mdsection_include raises TrestleError when requested section is missing and heading_level is set."""
+    jinja_env = Environment(
+        loader=DictLoader({'a.md': '# Existing Section\nSection body.\n'}), extensions=[tres_jinja.MDSectionInclude]
+    )
+    with pytest.raises(TrestleError, match='Unable to retrieve section "# Missing Section" from a.md jinja template.'):
+        jinja_env.from_string("{% mdsection_include 'a.md' '# Missing Section' heading_level=2 %}")

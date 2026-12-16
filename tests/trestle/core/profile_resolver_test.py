@@ -34,6 +34,7 @@ from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
 from trestle.core.repository import Repository
 from trestle.core.resolver.merge import Merge
+from trestle.core.resolver.modify import Modify
 from trestle.oscal import OSCAL_VERSION
 from trestle.oscal import catalog as cat
 from trestle.oscal import common as com
@@ -412,6 +413,51 @@ def test_add_props_before_after_ok(tmp_trestle_dir: pathlib.Path) -> None:
         tmp_trestle_dir, 'test_profile_g', prof.Profile, FileContentType.JSON
     )
     _ = ProfileResolver.get_resolved_profile_catalog(tmp_trestle_dir, prof_g_path)
+
+
+@pytest.mark.parametrize(
+    'position, expected_order',
+    [
+        (prof.PositionValidValues.before, ['ac-1_smt.new1', 'ac-1_smt.new2', 'ac-1_smt.a']),
+        (prof.PositionValidValues.after, ['ac-1_smt.a', 'ac-1_smt.new1', 'ac-1_smt.new2']),
+    ],
+)
+def test_add_parts_and_props_by_id_before_after(position: prof.PositionValidValues, expected_order: List[str]) -> None:
+    """Test that props in a before or after add go to the parent of the by_id target, beside the new parts."""
+    target_part = com.Part(id='ac-1_smt.a', name='item', props=[com.Property(name='status', value='existing')])
+    statement = com.Part(
+        id='ac-1_smt', name='statement', props=[com.Property(name='label', value='a.')], parts=[target_part]
+    )
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[statement])
+    add = prof.Add(
+        by_id='ac-1_smt.a',
+        position=position,
+        parts=[com.Part(id='ac-1_smt.new1', name='item'), com.Part(id='ac-1_smt.new2', name='item')],
+        props=[com.Property(name='status', value='added')],
+    )
+
+    Modify._add_to_control(control, add)
+
+    statement = control.parts[0]
+    assert [part.id for part in statement.parts] == expected_order
+    assert [prop.value for prop in statement.props] == ['a.', 'added']
+    parts_by_id = {part.id: part for part in statement.parts}
+    assert [prop.value for prop in parts_by_id['ac-1_smt.a'].props] == ['existing']
+    assert parts_by_id['ac-1_smt.a'].parts is None
+    assert parts_by_id['ac-1_smt.new1'].props is None
+    assert parts_by_id['ac-1_smt.new2'].props is None
+
+
+@pytest.mark.parametrize('position', [prof.PositionValidValues.before, prof.PositionValidValues.after])
+def test_add_props_by_id_before_after_top_level_part(position: prof.PositionValidValues) -> None:
+    """Test that props in a before or after add go to the control when the by_id target is one of its parts."""
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[com.Part(id='ac-1_smt', name='statement')])
+    add = prof.Add(by_id='ac-1_smt', position=position, props=[com.Property(name='status', value='added')])
+
+    Modify._add_to_control(control, add)
+
+    assert [prop.value for prop in control.props] == ['added']
+    assert control.parts[0].props is None
 
 
 def test_get_control_and_group_info_from_catalog(tmp_trestle_dir: pathlib.Path) -> None:
