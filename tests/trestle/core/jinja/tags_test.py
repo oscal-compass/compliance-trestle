@@ -121,5 +121,5 @@ def test_mdsection_include_missing_section_with_heading_level() -> None:
     jinja_env = Environment(
         loader=DictLoader({'a.md': '# Existing Section\nSection body.\n'}), extensions=[tres_jinja.MDSectionInclude]
     )
-    with pytest.raises(TrestleError, match='Unable to retrieve section "# Missing Section"'):
+    with pytest.raises(TrestleError, match='Unable to retrieve section "# Missing Section" from a.md jinja template.'):
         jinja_env.from_string("{% mdsection_include 'a.md' '# Missing Section' heading_level=2 %}")

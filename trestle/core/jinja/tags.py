@@ -119,7 +119,7 @@ class MDSectionInclude(TrestleJinjaExtension):
         md_section = full_md.get_node_for_key(section_title.value, strict_matching=True)
         if not md_section:
             raise err.TrestleError(
-                f'Unable to retrieve section "{section_title.value}"" from {markdown_source.value} jinja template.'
+                f'Unable to retrieve section "{section_title.value}" from {markdown_source.value} jinja template.'
             )
         # adjust
         if kwargs is not None:
