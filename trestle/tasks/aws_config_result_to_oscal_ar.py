@@ -24,6 +24,7 @@ from trestle.common import const
 from trestle.tasks.base_task import TaskBase
 from trestle.tasks.base_task import TaskOutcome
 from trestle.transforms.implementations.aws_config import AwsConfigResultToOscalARTransformer
+from trestle.transforms.results import Results
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +148,7 @@ class AwsConfigResultToOscalAR(TaskBase):
             self._show_analysis(transformer)
         return TaskOutcome(mode + 'success')
 
-    def _read_file(self, ifile: str) -> str:
+    def _read_file(self, ifile: pathlib.Path) -> str:
         """Read raw input file."""
         if not self._simulate and self._verbose:
             logger.info(f'input: {ifile}')
@@ -155,12 +156,12 @@ class AwsConfigResultToOscalAR(TaskBase):
             blob = fp.read()
         return blob
 
-    def _write_file(self, result: str, ofile: str) -> None:
+    def _write_file(self, result: Results, ofile: pathlib.Path) -> None:
         """Write oscal results file."""
         if not self._simulate:
             if self._verbose:
                 logger.info(f'output: {ofile}')
-            result.oscal_write(pathlib.Path(ofile))
+            result.oscal_write(ofile)
 
     def _show_analysis(self, transformer: AwsConfigResultToOscalARTransformer) -> None:
         """Show analysis."""
