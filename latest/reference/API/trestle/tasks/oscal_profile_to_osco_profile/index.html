@@ -128,7 +128,11 @@
 <span class=normal>135</span>
 <span class=normal>136</span>
 <span class=normal>137</span>
-<span class=normal>138</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>ProfileToOsco</span><span class=p>(</span><span class=n>TaskBase</span><span class=p>):</span>
+<span class=normal>138</span>
+<span class=normal>139</span>
+<span class=normal>140</span>
+<span class=normal>141</span>
+<span class=normal>142</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>ProfileToOsco</span><span class=p>(</span><span class=n>TaskBase</span><span class=p>):</span>
 <span class=w>    </span><span class=sd>"""</span>
 <span class=sd>    Task to convert Profile to OSC yaml.</span>
 
@@ -223,6 +227,10 @@
             <span class=k>return</span> <span class=n>TaskOutcome</span><span class=p>(</span><span class=s1>'failure'</span><span class=p>)</span>
         <span class=c1># read input</span>
         <span class=n>profile</span> <span class=o>=</span> <span class=n>Profile</span><span class=o>.</span><span class=n>oscal_read</span><span class=p>(</span><span class=n>input_path</span><span class=p>)</span>
+        <span class=c1># oscal_read returns None when the file is missing; the check also narrows the type for mypy</span>
+        <span class=k>if</span> <span class=ow>not</span> <span class=nb>isinstance</span><span class=p>(</span><span class=n>profile</span><span class=p>,</span> <span class=n>Profile</span><span class=p>):</span>
+            <span class=n>logger</span><span class=o>.</span><span class=n>warning</span><span class=p>(</span><span class=sa>f</span><span class=s1>'input-file: </span><span class=si>{</span><span class=n>input_path</span><span class=si>}</span><span class=s1> not found'</span><span class=p>)</span>
+            <span class=k>return</span> <span class=n>TaskOutcome</span><span class=p>(</span><span class=s1>'failure'</span><span class=p>)</span>
         <span class=c1># transform</span>
         <span class=n>transformer</span> <span class=o>=</span> <span class=n>OscalProfileToOscoProfileTransformer</span><span class=p>()</span>
         <span class=n>ydata</span> <span class=o>=</span> <span class=n>json</span><span class=o>.</span><span class=n>loads</span><span class=p>(</span><span class=n>transformer</span><span class=o>.</span><span class=n>transform</span><span class=p>(</span><span class=n>profile</span><span class=p>))</span>
