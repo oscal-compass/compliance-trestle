@@ -189,12 +189,13 @@ def test_execute(tmp_path: pathlib.Path) -> None:
 
 
 @set_cwd_unsafe(root_dir)
-def test_config_missing(tmp_path: pathlib.Path) -> None:
+def test_config_missing(tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture) -> None:
     """Test config missing."""
     section = None
     tgt = csv_to_oscal_cd.CsvToOscalComponentDefinition(section)
     retval = tgt.execute()
     assert retval == TaskOutcome.FAILURE
+    assert caplog.messages == ['config missing']
 
 
 @set_cwd_unsafe(root_dir)
