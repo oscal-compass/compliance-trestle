@@ -62,6 +62,8 @@ class TaskBase(ABC):
             Tuple of (success, error_message). success is True when all
             required fields are present and valid, False otherwise.
         """
+        if not self._config:
+            return False, 'config missing'
         self._timestamp = datetime.datetime.now(datetime.UTC).replace(microsecond=0).isoformat()
         # config verbosity
         self._quiet = self._config.getboolean('quiet', False)
