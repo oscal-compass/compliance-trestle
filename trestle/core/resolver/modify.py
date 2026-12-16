@@ -14,7 +14,7 @@
 """Create resolved catalog from profile."""
 
 import logging
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Optional, Union
 
 import trestle.oscal.catalog as cat
 import trestle.oscal.profile as prof
@@ -59,17 +59,25 @@ class Modify(Pipeline.Filter):
         logger.debug(f'modify initialize filter with profile {profile.metadata.title}')
 
     @staticmethod
-    def _add_adds_to_part(part: common.Part, add: prof.Add, added_parts=False) -> None:
+    def _add_adds_to_part(part: common.Part, add: prof.Add) -> None:
         for attr in ['params', 'props', 'parts', 'links']:
-            # don't add parts if already added earlier
-            if added_parts and attr == 'parts':
-                continue
             add_list = getattr(add, attr, None)
             if add_list:
                 Modify._add_attr_to_part(part, add_list[:], attr, add.position)
 
     @staticmethod
-    def _add_to_list(parts_list: List[common.Part], add: prof.Add) -> bool:
+    def _add_adds_outside_part(parent: Union[cat.Control, common.Part], add: prof.Add) -> None:
+        """Add the params, props and links of a before or after add to the parent of its target."""
+        for attr in ['params', 'props', 'links']:
+            add_list = getattr(add, attr, None)
+            if add_list:
+                if isinstance(parent, cat.Control):
+                    Modify._add_attr_to_control(parent, add_list[:], attr, None)
+                else:
+                    Modify._add_attr_to_part(parent, add_list[:], attr, None)
+
+    @staticmethod
+    def _add_to_list(parts_list: List[common.Part], add: prof.Add, parent: Union[cat.Control, common.Part]) -> bool:
         """Add the contents of the add according to its by_id and position.
 
         Return True on success or False if id needed and not found.
@@ -77,37 +85,34 @@ class Modify(Pipeline.Filter):
         This is only called when by_id is not None.
         The add will be inserted if the id is found, or return False if not.
         This allows a separate recursive routine to search sub-lists for the id.
-        Position before/after will put the item adjacent to the target in the same list as target
+        Position before/after will put the parts adjacent to the target in the same list as target,
+        and the other contents in the parent that owns that list, since they are added outside the target
         Position starting/ending will put the item within the target itself
         """
-        # Test here for matched by_id attribute.
-        added_parts = False
-        for index in range(len(parts_list)):
+        for index, target in enumerate(parts_list):
             # find the matching part
-            if parts_list[index].id == add.by_id:
-                if add.position == prof.PositionValidValues.after:
+            if target.id == add.by_id:
+                if add.position in [prof.PositionValidValues.before, prof.PositionValidValues.after]:
+                    insert_index = index if add.position == prof.PositionValidValues.before else index + 1
                     for offset, new_item in enumerate(as_list(add.parts)):
-                        parts_list.insert(index + 1 + offset, new_item)
-                    added_parts = True
-                elif add.position == prof.PositionValidValues.before:
-                    for offset, new_item in enumerate(as_list(add.parts)):
-                        parts_list.insert(index + offset, new_item)
-                    added_parts = True
-                # if starting or ending or None, the adds go directly into this part according to type
-                Modify._add_adds_to_part(parts_list[index], add, added_parts)
+                        parts_list.insert(insert_index + offset, new_item)
+                    Modify._add_adds_outside_part(parent, add)
+                else:
+                    # if starting or ending or None, the adds go directly into this part according to type
+                    Modify._add_adds_to_part(target, add)
                 return True
         return False
 
     @staticmethod
-    def _add_to_parts(parts: List[common.Part], add: prof.Add) -> bool:
+    def _add_to_parts(parts: List[common.Part], add: prof.Add, parent: Union[cat.Control, common.Part]) -> bool:
         """
         Add the add to the parts.
 
         This is only called if add.by_id is not None.
         """
-        if Modify._add_to_list(parts, add):
+        if Modify._add_to_list(parts, add, parent):
             return True
-        return any(part.parts is not None and Modify._add_to_parts(part.parts, add) for part in parts)
+        return any(part.parts is not None and Modify._add_to_parts(part.parts, add, part) for part in parts)
 
     @staticmethod
     def _add_attr_to_part(part: common.Part, items: List[OBT], attr: str, position: Optional[str]) -> None:
@@ -191,7 +196,7 @@ class Modify(Pipeline.Filter):
         else:
             # this is only called if add.by_id is not None
             parts = as_list(control.parts)
-            if not Modify._add_to_parts(parts, add):
+            if not Modify._add_to_parts(parts, add, control):
                 logger.warning(f'Could not find id for add in control {control.id}: {add.by_id}')
             control.parts = none_if_empty(parts)
         Modify._add_to_trestle_props(control, add)
