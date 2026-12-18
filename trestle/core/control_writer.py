@@ -20,7 +20,9 @@ from typing import Any, Dict, List, Optional
 
 import trestle.oscal.catalog as cat
 from trestle.common import const
+from trestle.common.err import TrestleError
 from trestle.common.list_utils import as_dict, as_list, deep_set, merge_dicts, set_or_pop
+from trestle.common.str_utils import as_string
 from trestle.core.control_context import ContextPurpose, ControlContext
 from trestle.core.control_interface import CompDict, ComponentImpInfo, ControlInterface, PartInfo
 from trestle.core.control_reader import ControlReader
@@ -34,9 +36,21 @@ logger = logging.getLogger(__name__)
 class ControlWriter:
     """Class to write controls as markdown."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the class."""
-        self._md_file: Optional[MDWriter] = None
+        self._md_file_or_none: Optional[MDWriter] = None
+        self._sections_dict: Dict[str, str] = {}
+
+    @property
+    def _md_file(self) -> MDWriter:
+        """Return the markdown writer in use, raising if one has not been created yet."""
+        if self._md_file_or_none is None:
+            raise TrestleError('Internal error: the markdown writer has not been initialized.')
+        return self._md_file_or_none
+
+    @_md_file.setter
+    def _md_file(self, md_file: MDWriter) -> None:
+        self._md_file_or_none = md_file
 
     def _add_part_and_its_items(self, control: cat.Control, name: str, item_type: str) -> None:
         """For a given control add its one statement and its items to the md file after replacing params."""
@@ -55,11 +69,11 @@ class ControlWriter:
             self._md_file.new_paragraph()
             self._md_file.new_list(items)
 
-    def _add_yaml_header(self, yaml_header: Optional[Dict]) -> None:
+    def _add_yaml_header(self, yaml_header: Optional[Dict[str, Any]]) -> None:
         if yaml_header:
             self._md_file.add_yaml_header(yaml_header)
 
-    def _add_control_statement(self, control: cat.Control, group_title: str, print_group_title=True) -> None:
+    def _add_control_statement(self, control: cat.Control, group_title: str, print_group_title: bool = True) -> None:
         """Add the control statement and items to the md file."""
         self._md_file.new_paragraph()
         control_id = control.id
@@ -216,7 +230,7 @@ class ControlWriter:
                             continue
                         # if no label guess the label from the sub-part id
                         part_label = ControlInterface.get_label(prt)
-                        part_label = part_label if part_label else prt.id.split('.')[-1]
+                        part_label = part_label if part_label else as_string(prt.id).split('.')[-1]
 
                         # Determine if this part should be written out
                         if self._skip_part(context, part_label, comp_dict):
@@ -232,7 +246,7 @@ class ControlWriter:
                         # To reduce verbosity by default, the main component
                         # is conditionally written for each part dependant on the control context.
                         if context.purpose == ContextPurpose.SSP and context.include_all_parts:
-                            self._process_main_component(prt.id, part_label, comp_dict)
+                            self._process_main_component(as_string(prt.id), part_label, comp_dict)
                             wrote_label_content = True
                         sorted_comp_names = sorted(comp_dict.keys())
                         for comp_name in sorted_comp_names:
@@ -343,7 +357,7 @@ class ControlWriter:
         control: cat.Control,
         profile: prof.Profile,
         header: Dict[str, Any],
-        part_id_map: Dict[str, str],
+        part_id_map: Dict[str, Dict[str, str]],
         found_alters: List[prof.Alter],
     ) -> List[str]:
         # get part and subpart info from adds of the profile
@@ -418,7 +432,7 @@ class ControlWriter:
                                         # need special handling for statement parts because their name is 'item'
                                         # get the short name as last piece of the part id after the '.'
                                         if name == const.ITEM:
-                                            name = part.id.split('.')[-1]
+                                            name = as_string(part.id).split('.')[-1]
                                         title = self._sections_dict.get(name, name) if self._sections_dict else name
                                         self._md_file.new_header(level=3, title=title)
                                         if part.prose:
@@ -435,14 +449,14 @@ class ControlWriter:
                         if const.TRESTLE_ADD_PROPS_TAG not in header:
                             header[const.TRESTLE_ADD_PROPS_TAG] = []
                         by_id = add.by_id
-                        part_info = PartInfo(name='', prose='', props=add.props, smt_part=by_id)
+                        part_info = PartInfo(name='', prose='', props=add.props, smt_part=by_id if by_id else '')
                         _, prop_list = part_info.to_dicts(part_id_map.get(control.id, {}))
                         header[const.TRESTLE_ADD_PROPS_TAG].extend(prop_list)
         else:
             # md does not already exist so fill in directly
             in_part = ''
             for part_info in part_infos:
-                part, prop_list = part_info.to_dicts(part_id_map.get(control.id, {}))
+                part_dict, prop_list = part_info.to_dicts(part_id_map.get(control.id, {}))
                 # is this part of a statement part
                 if part_info.smt_part and part_info.prose and part_info.smt_part in control_part_id_map:
                     # avoid outputting ## Part again if in same part
@@ -450,11 +464,11 @@ class ControlWriter:
                         in_part = part_info.smt_part
                         part_label = control_part_id_map.get(part_info.smt_part, part_info.smt_part)
                         self._md_file.new_header(level=2, title=f'Part {part_label}')
-                    self._dump_section_info(3, part, added_sections, '')
+                    self._dump_section_info(3, part_dict, added_sections, '')
                 # is it a control part
                 elif part_info.prose or part_info.parts:
                     in_part = ''
-                    self._dump_section_info(2, part, added_sections, 'Control')
+                    self._dump_section_info(2, part_dict, added_sections, 'Control')
                 elif prop_list:
                     in_part = ''
                     if const.TRESTLE_ADD_PROPS_TAG not in header:
@@ -484,7 +498,7 @@ class ControlWriter:
         control: cat.Control,
         dest_path: pathlib.Path,
         group_title: str,
-        part_id_map: Dict[str, str],
+        part_id_map: Dict[str, Dict[str, str]],
         found_alters: List[prof.Alter],
     ) -> None:
         """
@@ -519,7 +533,7 @@ class ControlWriter:
         # Merge the memory comp_dict with the md one if control exists
         if comp_dict:
             template_comp_dict = context.comp_dict
-            ControlInterface.merge_dicts_deep(comp_dict, template_comp_dict, False)
+            ControlInterface.merge_dicts_deep(comp_dict, as_dict(template_comp_dict), False)
             context.comp_dict = comp_dict
 
         header_comment_dict = {const.TRESTLE_ADD_PROPS_TAG: const.YAML_PROPS_COMMENT}
@@ -539,9 +553,9 @@ class ControlWriter:
 
         # begin adding info to the md file
         self._md_file = MDWriter(control_file, header_comment_dict)
-        self._sections_dict = context.sections_dict
+        self._sections_dict = as_dict(context.sections_dict)
 
-        context.merged_header = ControlWriter._merge_headers(context.merged_header, md_header, context)
+        context.merged_header = ControlWriter._merge_headers(as_dict(context.merged_header), md_header, context)
         # if the control has an explicitly defined sort-id and there is none in the yaml_header, then insert it
         # in the yaml header and allow overwrite_header_values to control whether it overwrites an existing one
         # in the markdown header
@@ -572,12 +586,14 @@ class ControlWriter:
 
         # prompt responses for imp reqs using special format if comp_def mode
         if context.prompt_responses:
-            self._add_implementation_response_prompts(control, context.comp_dict, context)
+            self._add_implementation_response_prompts(control, as_dict(context.comp_dict), context)
 
         # for profile generate
         # add sections corresponding to added parts in the profile
         added_sections: List[str] = []
         if context.purpose == ContextPurpose.PROFILE:
+            if context.profile is None:
+                raise TrestleError(f'A profile is required to write control {control.id} for profile markdown.')
             added_sections = self._add_additional_content(
                 control, context.profile, context.merged_header, part_id_map, found_alters
             )
