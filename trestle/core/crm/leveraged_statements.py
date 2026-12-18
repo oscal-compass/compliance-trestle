@@ -48,6 +48,12 @@ class LeveragedStatements(ABC):
             const.TRESTLE_GLOBAL_TAG: {const.LEVERAGED_SSP: {const.HREF: leveraged_ssp_reference}},
         }
 
+    def _require_md_file(self) -> MDWriter:
+        """Return the markdown writer created by write_statement_md."""
+        if self._md_file is None:
+            raise TrestleError('The markdown file is not initialized. Call write_statement_md first.')
+        return self._md_file
+
     @abstractmethod
     def write_statement_md(self, leveraged_statement_file: pathlib.Path) -> None:
         """Write inheritance information to a single markdown file."""
@@ -93,24 +99,25 @@ class StatementTree(LeveragedStatements):
             self.satisfied_description = satisfied_description
 
         self._add_generated_content()
-        self._md_file.write_out()
+        self._require_md_file().write_out()
 
     def _add_generated_content(self) -> None:
+        md_file = self._require_md_file()
         statement_dict: Dict[str, str] = {
             const.PROVIDED_UUID: self.provided_uuid,
             const.RESPONSIBILITY_UUID: self.responsibility_uuid,
         }
 
         self.merged_header_dict[const.TRESTLE_STATEMENT_TAG] = statement_dict
-        self._md_file.add_yaml_header(self.merged_header_dict)
+        md_file.add_yaml_header(self.merged_header_dict)
 
-        self._md_file.new_header(level=1, title=const.PROVIDED_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(self.provided_description)
-        self._md_file.new_header(level=1, title=const.RESPONSIBILITY_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(self.responsibility_description)
-        self._md_file.new_header(level=1, title=const.SATISFIED_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(const.SATISFIED_STATEMENT_COMMENT)
-        self._md_file.new_line(self.satisfied_description)
+        md_file.new_header(level=1, title=const.PROVIDED_STATEMENT_DESCRIPTION)
+        md_file.new_line(self.provided_description)
+        md_file.new_header(level=1, title=const.RESPONSIBILITY_STATEMENT_DESCRIPTION)
+        md_file.new_line(self.responsibility_description)
+        md_file.new_header(level=1, title=const.SATISFIED_STATEMENT_DESCRIPTION)
+        md_file.new_line(const.SATISFIED_STATEMENT_COMMENT)
+        md_file.new_line(self.satisfied_description)
 
 
 class StatementProvided(LeveragedStatements):
@@ -139,14 +146,15 @@ class StatementProvided(LeveragedStatements):
         self.merged_header_dict[const.TRESTLE_LEVERAGING_COMP_TAG] = md_reader.get_leveraged_component_header_value()
 
         self._add_generated_content()
-        self._md_file.write_out()
+        self._require_md_file().write_out()
 
     def _add_generated_content(self) -> None:
+        md_file = self._require_md_file()
         self.merged_header_dict[const.TRESTLE_STATEMENT_TAG] = {const.PROVIDED_UUID: self.provided_uuid}
-        self._md_file.add_yaml_header(self.merged_header_dict)
+        md_file.add_yaml_header(self.merged_header_dict)
 
-        self._md_file.new_header(level=1, title=const.PROVIDED_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(self.provided_description)
+        md_file.new_header(level=1, title=const.PROVIDED_STATEMENT_DESCRIPTION)
+        md_file.new_line(self.provided_description)
 
 
 class StatementResponsibility(LeveragedStatements):
@@ -180,17 +188,18 @@ class StatementResponsibility(LeveragedStatements):
             self.satisfied_description = satisfied_description
 
         self._add_generated_content()
-        self._md_file.write_out()
+        self._require_md_file().write_out()
 
     def _add_generated_content(self) -> None:
+        md_file = self._require_md_file()
         self.merged_header_dict[const.TRESTLE_STATEMENT_TAG] = {const.RESPONSIBILITY_UUID: self.responsibility_uuid}
-        self._md_file.add_yaml_header(self.merged_header_dict)
+        md_file.add_yaml_header(self.merged_header_dict)
 
-        self._md_file.new_header(level=1, title=const.RESPONSIBILITY_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(self.responsibility_description)
-        self._md_file.new_header(level=1, title=const.SATISFIED_STATEMENT_DESCRIPTION)
-        self._md_file.new_line(const.SATISFIED_STATEMENT_COMMENT)
-        self._md_file.new_line(self.satisfied_description)
+        md_file.new_header(level=1, title=const.RESPONSIBILITY_STATEMENT_DESCRIPTION)
+        md_file.new_line(self.responsibility_description)
+        md_file.new_header(level=1, title=const.SATISFIED_STATEMENT_DESCRIPTION)
+        md_file.new_line(const.SATISFIED_STATEMENT_COMMENT)
+        md_file.new_line(self.satisfied_description)
 
 
 @dataclass

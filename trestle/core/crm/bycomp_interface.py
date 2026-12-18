@@ -60,18 +60,24 @@ class ByComponentInterface:
 
     def _create_provided_dict(self) -> Dict[str, ossp.Provided]:
         provided_dict: Dict[str, ossp.Provided] = {}
+        if self._by_comp.export is None:
+            return provided_dict
         for provided in as_list(self._by_comp.export.provided):
             provided_dict[provided.uuid] = provided
         return provided_dict
 
     def _create_responsibility_dict(self) -> Dict[str, ossp.Responsibility]:
         responsibility_dict: Dict[str, ossp.Responsibility] = {}
+        if self._by_comp.export is None:
+            return responsibility_dict
         for responsibility in as_list(self._by_comp.export.responsibilities):
             responsibility_dict[responsibility.uuid] = responsibility
         return responsibility_dict
 
     def _create_responsibility_by_provided_dict(self) -> Dict[str, List[ossp.Responsibility]]:
         responsibility_by_provided: Dict[str, List[ossp.Responsibility]] = {}
+        if self._by_comp.export is None:
+            return responsibility_by_provided
         for responsibility in as_list(self._by_comp.export.responsibilities):
             if responsibility.provided_uuid is None:
                 continue
@@ -154,13 +160,13 @@ class ByComponentInterface:
 
         new_by_comp.inherited = none_if_empty(new_inherited)
 
-        for statement in incoming_satisfied:
-            if statement.responsibility_uuid in self._satisfied_dict:
-                existing_statement = self._satisfied_dict[str(statement.responsibility_uuid)]
+        for satisfied_statement in incoming_satisfied:
+            if satisfied_statement.responsibility_uuid in self._satisfied_dict:
+                existing_satisfied = self._satisfied_dict[str(satisfied_statement.responsibility_uuid)]
                 # Update the description if it has changed
-                existing_statement.description = statement.description
-                statement = existing_statement
-            new_satisfied.append(statement)
+                existing_satisfied.description = satisfied_statement.description
+                satisfied_statement = existing_satisfied
+            new_satisfied.append(satisfied_statement)
 
         new_by_comp.satisfied = none_if_empty(new_satisfied)
 

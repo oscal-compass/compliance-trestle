@@ -144,12 +144,12 @@ class SSPInheritanceAPI:
         leveraged_auth: ossp.LeveragedAuthorization,
     ) -> None:
         """Reconcile components in the leveraging SSP with those in the leveraged SSP."""
-        mapped_components: Dict[str, ossp.SystemComponent] = {}
+        mapped_components: Dict[str, common.SystemComponent] = {}
         for component in as_list(leveraged_ssp.system_implementation.components):
             if component.title in leveraged_components:
                 mapped_components[component.uuid] = component
 
-        new_components: List[ossp.SystemComponent] = []
+        new_components: List[common.SystemComponent] = []
         for component in as_list(ssp.system_implementation.components):
             props_dict: Dict[str, str] = {prop.name: prop.value for prop in as_list(component.props)}
 
@@ -168,7 +168,7 @@ class SSPInheritanceAPI:
 
         # Add any remaining components to the new components
         for component in mapped_components.values():
-            new_component: ossp.SystemComponent = gens.generate_sample_model(ossp.SystemComponent)
+            new_component: common.SystemComponent = gens.generate_sample_model(common.SystemComponent)
             self._update_leveraged_system_component(new_component, component, leveraged_auth.uuid)
             logger.debug(f'Adding component {new_component.title} to components.')
             new_components.append(new_component)
@@ -177,7 +177,7 @@ class SSPInheritanceAPI:
 
     @staticmethod
     def _update_leveraged_system_component(
-        new_comp: ossp.SystemComponent, original_comp: ossp.SystemComponent, leveraged_auth_id: str
+        new_comp: common.SystemComponent, original_comp: common.SystemComponent, leveraged_auth_id: str
     ) -> None:
         """Create a leveraged system component in the context of a leveraging system component."""
         new_comp.type = original_comp.type

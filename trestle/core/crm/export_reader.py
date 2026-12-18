@@ -136,9 +136,9 @@ class ExportReader:
                 # If the statement id existing in the markdown, then update the by_components
                 if statement_id in markdown_dict:
                     # Delete the entry from the markdown_dict once processed to avoid duplicates
-                    by_comp_dict: ByComponentDict = markdown_dict.pop(statement_id)
+                    statement_by_comp_dict: ByComponentDict = markdown_dict.pop(statement_id)
 
-                    self._update_type_with_by_comp(stm, by_comp_dict)
+                    self._update_type_with_by_comp(stm, statement_by_comp_dict)
 
                 new_statements.append(stm)
 
@@ -180,7 +180,7 @@ class ExportReader:
             statements_list = as_list(implemented_req.statements)
             statements_list.append(statement)
             implemented_req.statements = none_if_empty(statements_list)
-            implemented_req.statements = sorted(implemented_req.statements, key=lambda x: x.statement_id)
+            implemented_req.statements = sorted(statements_list, key=lambda x: x.statement_id)
         else:
             implemented_req = self._add_or_get_implemented_requirement(control_mapping)
             by_comps_list = as_list(implemented_req.by_components)
