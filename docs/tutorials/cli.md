@@ -714,6 +714,8 @@ Discovery follows assessment-results to assessment-plan, assessment-plan and POA
 
 HTTPS and SFTP dependency references are fetched using Trestle's remote cache and copied as canonical JSON into the package's `remote` directory. Relative references in downloaded documents are resolved against their original remote URI. Review the generated manifest and downloaded artifacts before signing them.
 
+Remote cache entries are keyed by the request URI, including its scheme, port and query string; fragments share the same cached document. The query string is hashed rather than used as a directory name. Older remote cache entries are not reused because their names do not distinguish these requests, so the first fetch after upgrading downloads the resource again.
+
 Automatic discovery accepts at most 1,000 artifacts, 64 dependency levels, 50 MiB per remote artifact, and 500 MiB of remote artifacts in total. Loopback, link-local, cloud metadata, and private network endpoints are blocked. Use `--allow-private-uris` only when dependencies are hosted on a trusted private network. Loopback, link-local, and cloud metadata endpoints remain blocked when the option is used.
 
 ## `trestle sign-manifest`
