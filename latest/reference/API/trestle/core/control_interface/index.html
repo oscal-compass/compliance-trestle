@@ -2002,7 +2002,7 @@
         <span class=k>if</span> <span class=n>param_rep</span> <span class=o>==</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>LEAVE_MOUSTACHE</span><span class=p>:</span>
             <span class=k>return</span> <span class=n>text</span>
         <span class=n>orig_text</span> <span class=o>=</span> <span class=n>text</span>
-        <span class=n>staches</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=n>re</span><span class=o>.</span><span class=n>findall</span><span class=p>(</span><span class=sa>r</span><span class=s1>'{{.*?}}'</span><span class=p>,</span> <span class=n>text</span><span class=p>)</span>
+        <span class=n>staches</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=n>re</span><span class=o>.</span><span class=n>findall</span><span class=p>(</span><span class=sa>r</span><span class=s1>'{{[^</span><span class=si>{}</span><span class=s1>]*}}'</span><span class=p>,</span> <span class=n>text</span><span class=p>)</span>
         <span class=k>if</span> <span class=ow>not</span> <span class=n>staches</span><span class=p>:</span>
             <span class=k>return</span> <span class=n>text</span>
         <span class=c1># now have list of all staches including braces, e.g. ['{{foo}}', '{{bar}}']</span>
