@@ -21,6 +21,7 @@ import trestle.core.generators as gens
 import trestle.oscal.catalog as cat
 from trestle.common.err import TrestleError
 from trestle.common.file_utils import prune_empty_dirs
+from trestle.common.list_utils import as_dict, as_list
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.catalog.catalog_merger import CatalogMerger
 from trestle.core.catalog.catalog_reader import CatalogReader
@@ -68,6 +69,8 @@ class CatalogAPI:
         Returns:
             None
         """
+        if not self._context:
+            raise TrestleError('Writing the catalog as markdown requires context to be initialized!')
         # create the directory in which to write the control markdown files
         self._context.md_root.mkdir(exist_ok=True, parents=True)
 
@@ -105,9 +108,9 @@ class CatalogAPI:
 
         return self._reader.read_additional_content(
             self._context.md_root,
-            self._context.required_sections,
+            as_list(self._context.required_sections),
             label_map,
-            self._context.sections_dict,
+            as_dict(self._context.sections_dict),
             self._context.to_markdown,
         )
 
