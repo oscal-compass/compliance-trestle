@@ -471,6 +471,46 @@ def test_add_props_by_id_before_after_top_level_part(position: prof.PositionVali
     assert control.parts[0].props is None
 
 
+@pytest.mark.parametrize('position', [prof.PositionValidValues.before, prof.PositionValidValues.after])
+def test_add_params_by_id_before_after_nested_part_rejected_without_mutation(
+    position: prof.PositionValidValues,
+) -> None:
+    """Test that adding params beside a nested part fails before mutating the control."""
+    step = com.Part(id='step', name='item')
+    statement = com.Part(name='statement', parts=[step])
+    control = cat.Control(id='r-1', title='Review', parts=[statement])
+    snapshot = copy.deepcopy(control)
+    add = prof.Add(
+        by_id='step',
+        position=position,
+        params=[com.Parameter1(id='period', label='Review interval')],
+        parts=[com.Part(id='notice', name='item', prose='Review every {{ insert: param, period }}.')],
+    )
+
+    with pytest.raises(TrestleError, match='separate control-level add without by-id'):
+        Modify._add_to_control(control, add)
+
+    assert control == snapshot
+
+
+@pytest.mark.parametrize('position', [prof.PositionValidValues.before, prof.PositionValidValues.after])
+def test_add_params_by_id_before_after_top_level_part(position: prof.PositionValidValues) -> None:
+    """Test that params in a before or after add go to the control when targeting a top-level part."""
+    control = cat.Control(id='r-1', title='Review', parts=[com.Part(id='step', name='item')])
+    add = prof.Add(
+        by_id='step',
+        position=position,
+        params=[com.Parameter1(id='period', label='Review interval')],
+        parts=[com.Part(id='notice', name='item', prose='Review every {{ insert: param, period }}.')],
+    )
+
+    Modify._add_to_control(control, add)
+
+    assert [param.id for param in control.params] == ['period']
+    expected_ids = ['notice', 'step'] if position == prof.PositionValidValues.before else ['step', 'notice']
+    assert [part.id for part in control.parts] == expected_ids
+
+
 def test_get_control_and_group_info_from_catalog(tmp_trestle_dir: pathlib.Path) -> None:
     """Test get all groups from the catalog."""
     test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)

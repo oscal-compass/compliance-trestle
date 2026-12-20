@@ -20,7 +20,7 @@ import trestle.oscal.catalog as cat
 import trestle.oscal.profile as prof
 from trestle.common.common_types import OBT
 from trestle.common.const import RESOLUTION_SOURCE, TRESTLE_INHERITED_PROPS_TRACKER
-from trestle.common.err import TrestleNotFoundError
+from trestle.common.err import TrestleError, TrestleNotFoundError
 from trestle.common.list_utils import as_list, get_item_from_list, none_if_empty
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.control_interface import ParameterRep
@@ -93,6 +93,12 @@ class Modify(Pipeline.Filter):
             # find the matching part
             if target.id == add.by_id:
                 if add.position in [prof.PositionValidValues.before, prof.PositionValidValues.after]:
+                    if add.params and not isinstance(parent, cat.Control):
+                        raise TrestleError(
+                            f'Cannot add params to part {parent.id or parent.name} for add with by-id {add.by_id} '
+                            f'and position {add.position.value}; put params in a separate control-level add '
+                            'without by-id.'
+                        )
                     insert_index = index if add.position == prof.PositionValidValues.before else index + 1
                     for offset, new_item in enumerate(as_list(add.parts)):
                         parts_list.insert(insert_index + offset, new_item)
