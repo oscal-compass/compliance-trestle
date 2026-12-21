@@ -61,7 +61,7 @@ fuzz = [
 # Type checking
 typing = [
     "mypy == 2.5.0",
-    "types-PyYAML == 6.0.12.20261206",
+    "types-PyYAML == 6.0.12.20261217",
     "types-paramiko == 5.1.0.20261125",
     "types-requests == 2.33.0.20261030",
     "types-setuptools == 84.2.0.20261204",
