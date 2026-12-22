@@ -29,6 +29,8 @@ from trestle.oscal import OSCAL_VERSION, common
 
 logger = logging.getLogger(__name__)
 
+ProfileSetParameter = Union[prof.SetParameters, prof.SetParameters1]
+
 
 class Modify(Pipeline.Filter):
     """Modify the controls based on the profile."""
@@ -47,7 +49,6 @@ class Modify(Pipeline.Filter):
     ) -> None:
         """Initialize the filter."""
         self._profile = profile
-        self._catalog_interface: Optional[CatalogInterface] = None
         self._block_adds = block_adds
         self._block_params = block_params
         self._change_prose = change_prose
@@ -131,7 +132,9 @@ class Modify(Pipeline.Filter):
         return any(part.parts is not None and Modify._add_to_parts(part.parts, add, part) for part in parts)
 
     @staticmethod
-    def _add_attr_to_part(part: common.Part, items: List[OBT], attr: str, position: Optional[str]) -> None:
+    def _add_attr_to_part(
+        part: common.Part, items: List[OBT], attr: str, position: Optional[prof.PositionValidValues]
+    ) -> None:
         attr_list = as_list(getattr(part, attr, None))
         # position may be None and if so will go at end
         if position in [prof.PositionValidValues.starting, prof.PositionValidValues.before]:
@@ -142,7 +145,9 @@ class Modify(Pipeline.Filter):
         setattr(part, attr, none_if_empty(attr_list))
 
     @staticmethod
-    def _add_attr_to_control(control: cat.Control, items: List[OBT], attr: str, position: Optional[str]) -> None:
+    def _add_attr_to_control(
+        control: cat.Control, items: List[OBT], attr: str, position: Optional[prof.PositionValidValues]
+    ) -> None:
         attr_list = as_list(getattr(control, attr, None))
         if position in [prof.PositionValidValues.starting, prof.PositionValidValues.before]:
             items.extend(attr_list)
@@ -174,9 +179,9 @@ class Modify(Pipeline.Filter):
             part.props.extend(props)
 
     @staticmethod
-    def _create_by_id_part(trestle_part: common.Part, add: prof.Add) -> common.Part:
+    def _create_by_id_part(trestle_part: common.Part, add: prof.Add, by_id: str) -> common.Part:
         """Create a new by_id part within the trestle part."""
-        new_part = common.Part(name=TRESTLE_INHERITED_PROPS_TRACKER + '_' + add.by_id, title=add.by_id, props=add.props)
+        new_part = common.Part(name=TRESTLE_INHERITED_PROPS_TRACKER + '_' + by_id, title=by_id, props=add.props)
         if trestle_part.parts is None:
             trestle_part.parts = [new_part]
         else:
@@ -196,7 +201,7 @@ class Modify(Pipeline.Filter):
         else:
             by_id_part = get_item_from_list(trestle_part.parts, add.by_id, lambda p: p.title)
             if by_id_part is None:
-                Modify._create_by_id_part(trestle_part, add)
+                Modify._create_by_id_part(trestle_part, add, add.by_id)
             else:
                 Modify._add_props_to_part(by_id_part, add.props)
 
@@ -218,7 +223,7 @@ class Modify(Pipeline.Filter):
         Modify._add_to_trestle_props(control, add)
 
     @staticmethod
-    def _set_overwrite_items(param: common.Parameter, set_param: prof.SetParameter) -> None:
+    def _set_overwrite_items(param: common.Parameter, set_param: ProfileSetParameter) -> None:
         # these overwrite
         if set_param.class_:
             param.class_ = set_param.class_
@@ -236,7 +241,7 @@ class Modify(Pipeline.Filter):
             param.select = set_param.select
 
     @staticmethod
-    def _set_appended_items(param: common.Parameter, set_param: prof.SetParameter) -> None:
+    def _set_appended_items(param: common.Parameter, set_param: ProfileSetParameter) -> None:
         # these append
         if set_param.constraints:
             # Pydantic v2: Avoid setting empty list (min_length=1 validation)
@@ -254,7 +259,7 @@ class Modify(Pipeline.Filter):
                 param.guidelines = new_guidelines
 
     @staticmethod
-    def _set_replaced_or_appended_items(param: common.Parameter, set_param: prof.SetParameter) -> None:
+    def _set_replaced_or_appended_items(param: common.Parameter, set_param: ProfileSetParameter) -> None:
         # these replace or append
         if set_param.props:
             new_props = as_list(param.props)
@@ -275,48 +280,52 @@ class Modify(Pipeline.Filter):
                     new_links.append(link)
             param.links = new_links
 
-    def _set_parameter_in_control_or_loose(self, set_param: prof.SetParameter) -> None:
+    @staticmethod
+    def _apply_set_parameter(param: common.Parameter, set_param: ProfileSetParameter) -> None:
+        # rules here follow https://pages.nist.gov/OSCAL/concepts/processing/profile-resolution/
+        # see 'Modify Phase' and Setting Parameters
+        Modify._set_overwrite_items(param, set_param)
+        Modify._set_appended_items(param, set_param)
+        Modify._set_replaced_or_appended_items(param, set_param)
+
+    def _set_parameter_in_control_or_loose(
+        self, set_param: ProfileSetParameter, catalog_interface: CatalogInterface
+    ) -> None:
         """
         Find the control with the param_id in it and set the parameter contents.
 
         It modifies controls in the control_dict not the catalog.
         Parameters are either bound to a control or are 'loose' and bound to the catalog itself.
         """
+        param_id = set_param.param_id
+        if param_id is None:
+            logger.warning(f'SetParameter has no param_id in profile {self._profile.metadata.title}')
+            return
+
         # find the target param in control or the catalog's loose ones, i.e. catalog.params
-        control = self._catalog_interface.get_control_by_param_id(set_param.param_id)
-        loose_param = False
+        control = catalog_interface.get_control_by_param_id(param_id)
         if control:
             params = as_list(control.params)
             param_ids = [param.id for param in params]
-            if set_param.param_id not in param_ids:
-                raise TrestleNotFoundError(f'Param id {set_param.param_id} not found in control {control.id}')
-            index = param_ids.index(set_param.param_id)
-            param = control.params[index]
-        else:
-            param = self._catalog_interface.loose_param_dict.get(set_param.param_id, None)
-            if param:
-                loose_param = True
-            else:
-                logger.warning(f'SetParameter for param_id {set_param.param_id} not found in catalog')
-                return
+            if param_id not in param_ids:
+                raise TrestleNotFoundError(f'Param id {param_id} not found in control {control.id}')
+            index = param_ids.index(param_id)
+            Modify._apply_set_parameter(params[index], set_param)
+            control.params = params
+            catalog_interface.replace_control(control)
+            return
 
-        # rules here follow https://pages.nist.gov/OSCAL/concepts/processing/profile-resolution/
-        # see 'Modify Phase' and Setting Parameters
-
-        Modify._set_overwrite_items(param, set_param)
-        Modify._set_appended_items(param, set_param)
-        Modify._set_replaced_or_appended_items(param, set_param)
-
-        if loose_param:
-            self._catalog_interface.loose_param_dict[set_param.param_id] = param
-        else:
-            control.params[index] = param
-            self._catalog_interface.replace_control(control)
+        loose_param = catalog_interface.loose_param_dict.get(param_id, None)
+        if loose_param is None:
+            logger.warning(f'SetParameter for param_id {param_id} not found in catalog')
+            return
+        Modify._apply_set_parameter(loose_param, set_param)
+        catalog_interface.loose_param_dict[param_id] = loose_param
 
     def _modify_controls(self, catalog: cat.Catalog) -> cat.Catalog:
         """Modify the controls based on the profile."""
         logger.debug(f'modify specify catalog {catalog.metadata.title} for profile {self._profile.metadata.title}')
-        self._catalog_interface = CatalogInterface(catalog)
+        catalog_interface = CatalogInterface(catalog)
         alters: Optional[List[prof.Alter]] = None
         # find the modify and alters
         if self._profile.modify:
@@ -324,7 +333,7 @@ class Modify(Pipeline.Filter):
             if self._profile.modify.set_parameters and not self._block_params:
                 set_param_list = self._profile.modify.set_parameters
                 for set_param in set_param_list:
-                    self._set_parameter_in_control_or_loose(set_param)
+                    self._set_parameter_in_control_or_loose(set_param, catalog_interface)
             alters = self._profile.modify.alters
 
         # an add with no by-id applies to the control
@@ -348,7 +357,7 @@ class Modify(Pipeline.Filter):
                     continue
                 if not self._block_adds:
                     for add in alter.adds:
-                        control = self._catalog_interface.get_control(id_)
+                        control = catalog_interface.get_control(id_)
                         if control is None:
                             logger.warning(
                                 f'Alter/Add refers to control {id_} but it is not found in the import '
@@ -356,11 +365,11 @@ class Modify(Pipeline.Filter):
                             )
                         else:
                             self._add_to_control(control, add)
-                            self._catalog_interface.replace_control(control)
+                            catalog_interface.replace_control(control)
 
         if self._change_prose:
             # go through all controls and fix the prose based on param values
-            self._catalog_interface._change_prose_with_param_values(
+            catalog_interface._change_prose_with_param_values(
                 self._params_format,
                 self._param_rep,
                 self.show_value_warnings,
@@ -368,7 +377,7 @@ class Modify(Pipeline.Filter):
                 self._value_not_assigned_prefix,
             )
 
-        catalog = self._catalog_interface.get_catalog()
+        catalog = catalog_interface.get_catalog()
 
         # update the original profile metadata with new contents
         # roles and responsible-parties will be pulled in with new uuid's
@@ -380,14 +389,18 @@ class Modify(Pipeline.Filter):
 
         links: List[common.Link] = []
         for import_ in self._profile.imports:
-            links.append(common.Link(**{'href': import_.href, 'rel': RESOLUTION_SOURCE}))
+            if import_.href is None:
+                raise TrestleError(f'Profile "{self._profile.metadata.title}" has an import without href.')
+            links.append(common.Link(href=import_.href, rel=RESOLUTION_SOURCE))
         new_metadata.links = links
 
         # move catalog controls from dummy group '' into the catalog
-        for group in as_list(catalog.groups):
-            if not group.id:
+        groups = as_list(catalog.groups)
+        for group in groups:
+            if not group.id and isinstance(group, cat.Group2):
                 catalog.controls = group.controls
-                catalog.groups.remove(group)
+                groups.remove(group)
+                catalog.groups = none_if_empty(groups)
                 break
 
         catalog.metadata = new_metadata
