@@ -101,13 +101,6 @@ class ProfileGenerate(AuthorCommonCommand):
                 except YAMLError as e:
                     raise TrestleError(f'YAML error loading yaml header for ssp generation: {e}')
 
-            if args.force_overwrite:
-                try:
-                    logger.info(f'Overwriting the content in {args.output}.')
-                    clear_folder(markdown_path)
-                except TrestleError as e:  # pragma: no cover
-                    raise TrestleError(f'Unable to overwrite contents of {args.output}: {e}')
-
             # combine command line sections with any in the yaml header, with priority to command line
             sections_dict = comma_colon_sep_to_dict(args.sections)
 
@@ -121,6 +114,7 @@ class ProfileGenerate(AuthorCommonCommand):
                 args.overwrite_header_values,
                 sections_dict,
                 comma_sep_to_list(args.required_sections),
+                args.force_overwrite,
             )
         except Exception as e:  # pragma: no cover
             return handle_generic_command_exception(e, logger, 'Generation of the profile markdown failed')
@@ -134,6 +128,7 @@ class ProfileGenerate(AuthorCommonCommand):
         overwrite_header_values: bool,
         sections_dict: Optional[Dict[str, str]],
         required_sections: Optional[List[str]],
+        force_overwrite: bool = False,
     ) -> int:
         """Generate markdown for the controls in the profile.
 
@@ -145,6 +140,7 @@ class ProfileGenerate(AuthorCommonCommand):
             overwrite_header_values: Overwrite values in the markdown header but allow new items to be added
             sections_dict: Optional dict mapping section short names to long
             required_sections: Optional list of sections that get prompted for prose if not in the profile
+            force_overwrite: Overwrite existing markdown in the output directory after input validation
 
         Returns:
             0 on success, 1 on error
@@ -169,6 +165,9 @@ class ProfileGenerate(AuthorCommonCommand):
             context.required_sections = required_sections
             context.inherited_props = inherited_props
             catalog_api = CatalogAPI(catalog=catalog, context=context)
+            if force_overwrite:
+                logger.info(f'Overwriting the content in {markdown_path}.')
+                clear_folder(markdown_path)
             catalog_api.write_catalog_as_markdown()
 
         except TrestleNotFoundError as e:

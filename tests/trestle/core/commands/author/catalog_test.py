@@ -836,3 +836,65 @@ def test_catalog_tab_in_statement(tmp_trestle_dir: pathlib.Path, monkeypatch: Mo
     statement_part_n = control.parts[0].parts[1]
     assert statement_part_n.id == 'ac-2_smt.n'
     assert statement_part_n.parts[0].id == 'ac-2_smt.n.n.1'
+
+
+def test_catalog_generate_force_overwrite_validates_inputs_and_trestle_root(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Test catalog-generate -fo validates source and resolves -o under trestle_root before clearing."""
+    cat_dir = tmp_trestle_dir / 'catalogs/my_catalog'
+    cat_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(test_utils.JSON_TEST_DATA_PATH / test_utils.SIMPLIFIED_NIST_CATALOG_NAME, cat_dir / 'catalog.json')
+    test_utils.execute_command_and_assert(
+        'trestle author catalog-generate -n my_catalog -o md_catalog --force-overwrite', 0, monkeypatch
+    )
+
+    md_dir = tmp_trestle_dir / 'md_catalog'
+    ac2_md = md_dir / 'ac/ac-2.md'
+    stale_sentinel = md_dir / 'stale.txt'
+    stale_sentinel.write_text('stale', encoding='utf-8')
+    before = sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md'))
+    assert ac2_md.exists()
+
+    canary = tmp_trestle_dir.parent / 'TRESTLE_CAT_CANARY'
+    canary.mkdir(exist_ok=True)
+    canary_file = canary / 'important.txt'
+    canary_file.write_text('keep', encoding='utf-8')
+
+    bad_yaml = test_utils.YAML_TEST_DATA_PATH / 'bad_simple.yaml'
+    missing_yaml = tmp_trestle_dir / 'missing_header.yaml'
+    bad_cat_dir = tmp_trestle_dir / 'catalogs/bad_catalog'
+    bad_cat_dir.mkdir(parents=True, exist_ok=True)
+    (bad_cat_dir / 'catalog.json').write_text('{corrupt json', encoding='utf-8')
+
+    for fail_cmd in (
+        'trestle author catalog-generate -n my_catalog_typo -o md_catalog --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o md_catalog -y {bad_yaml} --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o md_catalog -y {missing_yaml} --force-overwrite',
+        'trestle author catalog-generate -n bad_catalog -o md_catalog --force-overwrite',
+        'trestle author catalog-generate -n my_catalog -o catalogs --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o ../{canary.name} --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o {canary} --force-overwrite',
+    ):
+        test_utils.execute_command_and_assert(fail_cmd, 1, monkeypatch)
+        assert (cat_dir / 'catalog.json').exists()
+        assert canary_file.read_text(encoding='utf-8') == 'keep'
+        assert stale_sentinel.exists()
+        assert sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md')) == before
+
+    outside_cwd = tmp_trestle_dir.parent / 'TRESTLE_CAT_OUTSIDE_CWD'
+    outside_same_name = outside_cwd / 'md_catalog'
+    outside_same_name.mkdir(parents=True, exist_ok=True)
+    cwd_file = outside_same_name / 'keep_me.md'
+    cwd_file.write_text('unrelated local file', encoding='utf-8')
+    with MonkeyPatch.context() as mp:
+        mp.chdir(outside_cwd)
+        test_utils.execute_command_and_assert(
+            f'trestle author catalog-generate -tr {tmp_trestle_dir} -n my_catalog -o md_catalog --force-overwrite',
+            0,
+            mp,
+        )
+    assert pathlib.Path.cwd().resolve() == tmp_trestle_dir.resolve()
+    assert cwd_file.exists()
+    assert not stale_sentinel.exists()
+    assert ac2_md.exists()
