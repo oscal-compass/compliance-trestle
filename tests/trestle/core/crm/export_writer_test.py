@@ -84,6 +84,34 @@ def test_write_exports_as_markdown_invalid_ssp(tmp_trestle_dir: pathlib.Path) ->
         writer.write_exports_as_markdown()
 
 
+@pytest.mark.parametrize('escape_kind', ['relative', 'absolute'])
+def test_write_exports_rejects_component_title_outside_inheritance_view(
+    tmp_trestle_dir: pathlib.Path, escape_kind: str
+) -> None:
+    """Test that a component title cannot direct writes outside the inheritance folder."""
+    _ = test_utils.setup_for_inherit(tmp_trestle_dir, test_profile, '', test_ssp)
+    ssp, _ = ModelUtils.load_model_for_class(tmp_trestle_dir, test_ssp, ossp.SystemSecurityPlan, FileContentType.JSON)
+
+    inherited_path = tmp_trestle_dir.joinpath('inherited')
+    escaped_path = tmp_trestle_dir.parent.joinpath(f'escaped_by_title_{escape_kind}')
+    title = '../../escaped_by_title_relative' if escape_kind == 'relative' else str(escaped_path)
+    for component in ssp.system_implementation.components:
+        component.title = title
+
+    writer = ExportWriter(inherited_path, ssp, test_ref)
+
+    mock = Mock(spec=LeveragedStatements)
+    mock.write_statement_md.side_effect = custom_side_effect
+
+    with patch('trestle.core.crm.export_writer.ExportWriter._statement_types_from_exports') as mock_process:
+        mock_process.return_value = {'filepath': mock}
+        with pytest.raises(TrestleError, match='Path traversal blocked'):
+            writer.write_exports_as_markdown()
+
+    assert not tmp_trestle_dir.parent.joinpath('escaped_by_title_relative').exists()
+    assert not escaped_path.exists()
+
+
 def test_statement_types_from_exports(tmp_trestle_dir: pathlib.Path) -> None:
     """Test generated LeveragedStatements and filenames with SSP input."""
     expected_provided = 1
