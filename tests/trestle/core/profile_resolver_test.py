@@ -18,6 +18,7 @@
 import copy
 import pathlib
 import shutil
+import time
 from typing import List, Tuple
 
 import pytest
@@ -34,6 +35,7 @@ from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
 from trestle.core.repository import Repository
 from trestle.core.resolver.merge import Merge
+from trestle.core.resolver.modify import Modify
 from trestle.oscal import OSCAL_VERSION
 from trestle.oscal import catalog as cat
 from trestle.oscal import common as com
@@ -317,6 +319,16 @@ def test_profile_resolver_param_sub() -> None:
     assert new_text == 'Make sure that the cat is very well fed today.  Very well fed!'
 
 
+def test_replace_params_redos() -> None:
+    """Test _replace_params regex performance against ReDoS with unclosed braces."""
+    payload = '{{' * 32000
+    t0 = time.perf_counter()
+    new_text = ControlInterface._replace_params(payload, {})
+    elapsed = time.perf_counter() - t0
+    assert new_text == payload
+    assert elapsed < 1.0
+
+
 def test_parameter_resolution(tmp_trestle_dir: pathlib.Path) -> None:
     """Test whether expected order of operations is preserved for parameter substution."""
     test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)
@@ -412,6 +424,51 @@ def test_add_props_before_after_ok(tmp_trestle_dir: pathlib.Path) -> None:
         tmp_trestle_dir, 'test_profile_g', prof.Profile, FileContentType.JSON
     )
     _ = ProfileResolver.get_resolved_profile_catalog(tmp_trestle_dir, prof_g_path)
+
+
+@pytest.mark.parametrize(
+    'position, expected_order',
+    [
+        (prof.PositionValidValues.before, ['ac-1_smt.new1', 'ac-1_smt.new2', 'ac-1_smt.a']),
+        (prof.PositionValidValues.after, ['ac-1_smt.a', 'ac-1_smt.new1', 'ac-1_smt.new2']),
+    ],
+)
+def test_add_parts_and_props_by_id_before_after(position: prof.PositionValidValues, expected_order: List[str]) -> None:
+    """Test that props in a before or after add go to the parent of the by_id target, beside the new parts."""
+    target_part = com.Part(id='ac-1_smt.a', name='item', props=[com.Property(name='status', value='existing')])
+    statement = com.Part(
+        id='ac-1_smt', name='statement', props=[com.Property(name='label', value='a.')], parts=[target_part]
+    )
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[statement])
+    add = prof.Add(
+        by_id='ac-1_smt.a',
+        position=position,
+        parts=[com.Part(id='ac-1_smt.new1', name='item'), com.Part(id='ac-1_smt.new2', name='item')],
+        props=[com.Property(name='status', value='added')],
+    )
+
+    Modify._add_to_control(control, add)
+
+    statement = control.parts[0]
+    assert [part.id for part in statement.parts] == expected_order
+    assert [prop.value for prop in statement.props] == ['a.', 'added']
+    parts_by_id = {part.id: part for part in statement.parts}
+    assert [prop.value for prop in parts_by_id['ac-1_smt.a'].props] == ['existing']
+    assert parts_by_id['ac-1_smt.a'].parts is None
+    assert parts_by_id['ac-1_smt.new1'].props is None
+    assert parts_by_id['ac-1_smt.new2'].props is None
+
+
+@pytest.mark.parametrize('position', [prof.PositionValidValues.before, prof.PositionValidValues.after])
+def test_add_props_by_id_before_after_top_level_part(position: prof.PositionValidValues) -> None:
+    """Test that props in a before or after add go to the control when the by_id target is one of its parts."""
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[com.Part(id='ac-1_smt', name='statement')])
+    add = prof.Add(by_id='ac-1_smt', position=position, props=[com.Property(name='status', value='added')])
+
+    Modify._add_to_control(control, add)
+
+    assert [prop.value for prop in control.props] == ['added']
+    assert control.parts[0].props is None
 
 
 def test_get_control_and_group_info_from_catalog(tmp_trestle_dir: pathlib.Path) -> None:

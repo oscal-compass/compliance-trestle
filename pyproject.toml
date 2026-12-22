@@ -60,8 +60,8 @@ fuzz = [
 ]
 # Type checking
 typing = [
-    "mypy == 2.4.1",
-    "types-PyYAML == 6.0.12.20261206",
+    "mypy == 2.5.0",
+    "types-PyYAML == 6.0.12.20261217",
     "types-paramiko == 5.1.0.20261125",
     "types-requests == 2.33.0.20261030",
     "types-setuptools == 84.2.0.20261204",
@@ -73,10 +73,10 @@ docs = [
     "mkdocs-awesome-pages-plugin == 2.10.1",
     "mkdocstrings[python] == 1.0.8",
     "mkdocs-htmlproofer-plugin == 1.6.0",
-    "mkdocs-material == 9.8.2",
+    "mkdocs-material == 9.8.3",
     "mkdocs-minify-plugin == 0.8.0",
     "mkdocs-git-revision-date-localized-plugin == 1.8.0",
-    "pymdown-extensions == 13.1.2",
+    "pymdown-extensions == 14.0",
     "livereload == 2.7.1",
     "pillow == 13.0.0",
     "cairosvg == 2.9.1",
@@ -87,7 +87,7 @@ dev = [
     "pre-commit == 4.7.0",
     "python-semantic-release == 10.7.0",
     "pylint == 4.2.0",
-    "datamodel-code-generator[http] == 0.111.0",
+    "datamodel-code-generator[http] == 0.113.0",
     "gitpython == 3.2.1",
 ]
 
@@ -130,7 +130,7 @@ dependencies = [
     "pytest == 9.2.0",
     "pytest-xdist[psutil] == 3.8.0",
     "pytest-randomly == 5.1.0",
-    "mypy == 2.4.1",
+    "mypy == 2.5.0",
 ]
 
 [tool.hatch.envs.hatch-test.scripts]

@@ -1612,6 +1612,19 @@ def test_profile_inherit_is_inherited_not_implemented() -> None:
     assert not ProfileInherit._is_inherited([by_comp])
 
 
+def test_profile_inherit_is_inherited_no_implementation_status() -> None:
+    """A by-component with no implementation status is not treated as inherited."""
+    from trestle.core.generators import generate_sample_model
+    import trestle.oscal.ssp as ssp_mod
+
+    by_comp = generate_sample_model(ssp_mod.ByComponent)
+    by_comp.export = generate_sample_model(ssp_mod.Export)
+    by_comp.export.responsibilities = None
+    by_comp.export.provided = [generate_sample_model(ssp_mod.Provided)]
+    by_comp.implementation_status = None
+    assert not ProfileInherit._is_inherited([by_comp])
+
+
 def test_profile_inherit_create_profile_import_empty_include() -> None:
     """ProfileInherit._create_profile_import lines 664-670: empty include_with_ids uses Import1 with include_all."""
     result = ProfileInherit._create_profile_import(set(), {'ac-1', 'ac-2'}, 'my_catalog')
