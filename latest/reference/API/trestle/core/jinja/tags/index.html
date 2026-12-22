@@ -678,8 +678,8 @@
         <span class=c1># adjust</span>
         <span class=k>if</span> <span class=n>kwargs</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
             <span class=n>expected_heading_level</span> <span class=o>=</span> <span class=n>kwargs</span><span class=o>.</span><span class=n>get</span><span class=p>(</span><span class=s1>'heading_level'</span><span class=p>)</span>
-        <span class=k>if</span> <span class=n>expected_heading_level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
-            <span class=n>level</span> <span class=o>=</span> <span class=n>md_section</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span>
+        <span class=n>level</span> <span class=o>=</span> <span class=n>md_section</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span>
+        <span class=k>if</span> <span class=n>expected_heading_level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span> <span class=ow>and</span> <span class=n>level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
             <span class=n>delta</span> <span class=o>=</span> <span class=nb>int</span><span class=p>(</span><span class=n>expected_heading_level</span><span class=p>)</span> <span class=o>-</span> <span class=n>level</span>
             <span class=k>if</span> <span class=ow>not</span> <span class=n>delta</span> <span class=o>==</span> <span class=mi>0</span><span class=p>:</span>
                 <span class=n>md_section</span><span class=o>.</span><span class=n>change_header_level_by</span><span class=p>(</span><span class=n>delta</span><span class=p>)</span>
@@ -818,8 +818,8 @@
     <span class=c1># adjust</span>
     <span class=k>if</span> <span class=n>kwargs</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
         <span class=n>expected_heading_level</span> <span class=o>=</span> <span class=n>kwargs</span><span class=o>.</span><span class=n>get</span><span class=p>(</span><span class=s1>'heading_level'</span><span class=p>)</span>
-    <span class=k>if</span> <span class=n>expected_heading_level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
-        <span class=n>level</span> <span class=o>=</span> <span class=n>md_section</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span>
+    <span class=n>level</span> <span class=o>=</span> <span class=n>md_section</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span>
+    <span class=k>if</span> <span class=n>expected_heading_level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span> <span class=ow>and</span> <span class=n>level</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
         <span class=n>delta</span> <span class=o>=</span> <span class=nb>int</span><span class=p>(</span><span class=n>expected_heading_level</span><span class=p>)</span> <span class=o>-</span> <span class=n>level</span>
         <span class=k>if</span> <span class=ow>not</span> <span class=n>delta</span> <span class=o>==</span> <span class=mi>0</span><span class=p>:</span>
             <span class=n>md_section</span><span class=o>.</span><span class=n>change_header_level_by</span><span class=p>(</span><span class=n>delta</span><span class=p>)</span>
@@ -850,8 +850,8 @@
 <span class=w>    </span><span class=sd>"""Adjust the header level of a markdown string such that the most significant header matches the expected #'s."""</span>
     <span class=n>output_md</span> <span class=o>=</span> <span class=n>input_md</span>
     <span class=n>mdn</span> <span class=o>=</span> <span class=n>docs_markdown_node</span><span class=o>.</span><span class=n>DocsMarkdownNode</span><span class=o>.</span><span class=n>build_tree_from_markdown</span><span class=p>(</span><span class=n>input_md</span><span class=o>.</span><span class=n>split</span><span class=p>(</span><span class=s1>'</span><span class=se>\n</span><span class=s1>'</span><span class=p>))</span>
-    <span class=k>if</span> <span class=n>mdn</span><span class=o>.</span><span class=n>subnodes</span><span class=p>:</span>
-        <span class=n>mdn_top_heading</span> <span class=o>=</span> <span class=n>mdn</span><span class=o>.</span><span class=n>subnodes</span><span class=p>[</span><span class=mi>0</span><span class=p>]</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span>
+    <span class=n>mdn_top_heading</span> <span class=o>=</span> <span class=n>mdn</span><span class=o>.</span><span class=n>subnodes</span><span class=p>[</span><span class=mi>0</span><span class=p>]</span><span class=o>.</span><span class=n>get_node_header_lvl</span><span class=p>()</span> <span class=k>if</span> <span class=n>mdn</span><span class=o>.</span><span class=n>subnodes</span> <span class=k>else</span> <span class=kc>None</span>
+    <span class=k>if</span> <span class=n>mdn_top_heading</span> <span class=ow>is</span> <span class=ow>not</span> <span class=kc>None</span><span class=p>:</span>
         <span class=n>delta</span> <span class=o>=</span> <span class=nb>int</span><span class=p>(</span><span class=n>expected</span><span class=p>)</span> <span class=o>-</span> <span class=n>mdn_top_heading</span>
         <span class=k>if</span> <span class=ow>not</span> <span class=n>delta</span> <span class=o>==</span> <span class=mi>0</span><span class=p>:</span>
             <span class=n>mdn</span><span class=o>.</span><span class=n>change_header_level_by</span><span class=p>(</span><span class=n>delta</span><span class=p>)</span>

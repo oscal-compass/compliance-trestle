@@ -295,7 +295,7 @@
         <span class=bp>self</span><span class=o>.</span><span class=n>starting_line</span> <span class=o>=</span> <span class=n>starting_line</span>
 
     <span class=nd>@classmethod</span>
-    <span class=k>def</span><span class=w> </span><span class=nf>build_tree_from_markdown</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>lines</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>BaseMarkdownNode</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>build_tree_from_markdown</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>lines</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>Self</span><span class=p>:</span>
 <span class=w>        </span><span class=sd>"""Construct a tree out of the given markdown."""</span>
         <span class=n>ob</span> <span class=o>=</span> <span class=bp>cls</span><span class=o>.</span><span class=fm>__new__</span><span class=p>(</span><span class=bp>cls</span><span class=p>)</span>
         <span class=n>start_level</span> <span class=o>=</span> <span class=n>ob</span><span class=o>.</span><span class=n>_get_max_header_lvl</span><span class=p>(</span><span class=n>lines</span><span class=p>)</span>
@@ -589,7 +589,7 @@
 <span class=normal>61</span>
 <span class=normal>62</span>
 <span class=normal>63</span></pre></div></td><td class=code><div><pre><span></span><code><span class=nd>@classmethod</span>
-<span class=k>def</span><span class=w> </span><span class=nf>build_tree_from_markdown</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>lines</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>BaseMarkdownNode</span><span class=p>:</span>
+<span class=k>def</span><span class=w> </span><span class=nf>build_tree_from_markdown</span><span class=p>(</span><span class=bp>cls</span><span class=p>,</span> <span class=n>lines</span><span class=p>:</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>])</span> <span class=o>-&gt;</span> <span class=n>Self</span><span class=p>:</span>
 <span class=w>    </span><span class=sd>"""Construct a tree out of the given markdown."""</span>
     <span class=n>ob</span> <span class=o>=</span> <span class=bp>cls</span><span class=o>.</span><span class=fm>__new__</span><span class=p>(</span><span class=bp>cls</span><span class=p>)</span>
     <span class=n>start_level</span> <span class=o>=</span> <span class=n>ob</span><span class=o>.</span><span class=n>_get_max_header_lvl</span><span class=p>(</span><span class=n>lines</span><span class=p>)</span>
