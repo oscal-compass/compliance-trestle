@@ -1541,13 +1541,25 @@ class TestExternalLocalFileAccess:
 class TestDNSRebindingSSRFProtection:
     """Test protection against DNS-rebinding SSRF attacks in remote fetchers (CVE-2026-114512)."""
 
-    def test_validate_url_returns_resolved_ip_list(self) -> None:
+    @pytest.fixture(autouse=True)
+    def _bypass_proxies(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Keep the runner's proxy settings out of these tests, which check trestle's own direct connections."""
+        for var in ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy'):
+            monkeypatch.delenv(var, raising=False)
+        monkeypatch.setenv('NO_PROXY', '*')
+        monkeypatch.setenv('no_proxy', '*')
+
+    def test_validate_url_returns_resolved_ip_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """validate_url returns the list of validated IP address strings."""
+
+        def _mock_getaddrinfo(hostname: str, port, *args, **kwargs) -> List:
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port or 443))]
+
+        monkeypatch.setattr(socket, 'getaddrinfo', _mock_getaddrinfo)
+
         validator = URLSecurityValidator()
         ips = validator.validate_url('https://example.com/catalog.json')
-        assert isinstance(ips, list)
-        assert len(ips) > 0
-        assert all(isinstance(ip, str) for ip in ips)
+        assert ips == ['93.184.216.34']
 
     def test_https_fetcher_pins_validated_ip_and_avoids_re_resolution(
         self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
