@@ -117,6 +117,12 @@ Users can query the contents of files using `trestle describe`, and probe the co
 ...
 ```
 
+## Remote resource cache
+
+Trestle uses a remote cache for HTTPS and SFTP resources across commands. Entries are keyed by the request URI, including its scheme, port and query string; fragments share the same cached document. The URI is hashed rather than used as a directory name.
+
+Older remote cache entries are not reused because their names do not distinguish these requests, so the first fetch after upgrading downloads the resource again. Legacy `.trestle/cache/<hostname>/...` directories can be deleted safely when no Trestle command is running. Keep `.trestle/cache/.remote/` to retain the new remote cache.
+
 ## Specifying attributes / elements within trestle commands.
 
 OSCAL models are rich and contain multiple nested data structures. Given this, a mechanism is required to address _elements_ /_attributes_ within an oscal object.
