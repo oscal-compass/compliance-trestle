@@ -15,8 +15,11 @@
 
 import pathlib
 
+import pytest
+
 from tests.test_utils import confirm_text_in_file
 
+from trestle.common.err import TrestleError
 from trestle.core.markdown.md_writer import MDWriter
 
 
@@ -105,3 +108,14 @@ def test_cull_headings(testdata_dir: pathlib.Path, tmp_path: pathlib.Path) -> No
     md_writer.cull_headings(markdown_file, ignore_list, False)
     for letter in 'ABCDEFG':
         assert confirm_text_in_file(ignore_path, '', f'IgnoreIt {letter}')
+
+
+def test_md_writer_without_file_path() -> None:
+    """Test that an in-memory md_writer builds text but refuses file access."""
+    md_writer = MDWriter(None)
+    md_writer.new_header(level=1, title='In memory')
+    assert '# In memory' in md_writer.get_lines()
+    with pytest.raises(TrestleError):
+        md_writer.exists()
+    with pytest.raises(TrestleError):
+        md_writer.write_out()
