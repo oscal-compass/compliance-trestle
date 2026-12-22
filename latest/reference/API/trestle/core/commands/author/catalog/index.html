@@ -623,10 +623,15 @@
             <span class=k>if</span> <span class=ow>not</span> <span class=n>file_utils</span><span class=o>.</span><span class=n>is_directory_name_allowed</span><span class=p>(</span><span class=n>args</span><span class=o>.</span><span class=n>output</span><span class=p>):</span>
                 <span class=k>raise</span> <span class=n>TrestleError</span><span class=p>(</span><span class=sa>f</span><span class=s1>'</span><span class=si>{</span><span class=n>args</span><span class=o>.</span><span class=n>output</span><span class=si>}</span><span class=s1> is not an allowed directory name'</span><span class=p>)</span>
 
+            <span class=n>markdown_path</span> <span class=o>=</span> <span class=n>trestle_root</span> <span class=o>/</span> <span class=n>args</span><span class=o>.</span><span class=n>output</span>
+
+            <span class=c1># Validate output path (resolves symlinks) before anything is deleted</span>
+            <span class=n>PathSecurityValidator</span><span class=o>.</span><span class=n>validate_local_path</span><span class=p>(</span><span class=n>markdown_path</span><span class=p>,</span> <span class=n>trestle_root</span><span class=p>)</span>
+
             <span class=k>if</span> <span class=n>args</span><span class=o>.</span><span class=n>force_overwrite</span><span class=p>:</span>
                 <span class=k>try</span><span class=p>:</span>
                     <span class=n>logger</span><span class=o>.</span><span class=n>info</span><span class=p>(</span><span class=sa>f</span><span class=s1>'Overwriting the content in </span><span class=si>{</span><span class=n>args</span><span class=o>.</span><span class=n>output</span><span class=si>}</span><span class=s1> folder.'</span><span class=p>)</span>
-                    <span class=n>clear_folder</span><span class=p>(</span><span class=n>pathlib</span><span class=o>.</span><span class=n>Path</span><span class=p>(</span><span class=n>args</span><span class=o>.</span><span class=n>output</span><span class=p>))</span>
+                    <span class=n>clear_folder</span><span class=p>(</span><span class=n>markdown_path</span><span class=p>)</span>
                 <span class=k>except</span> <span class=n>TrestleError</span> <span class=k>as</span> <span class=n>e</span><span class=p>:</span>  <span class=c1># pragma: no cover</span>
                     <span class=k>raise</span> <span class=n>TrestleError</span><span class=p>(</span><span class=sa>f</span><span class=s1>'Unable to overwrite contents in </span><span class=si>{</span><span class=n>args</span><span class=o>.</span><span class=n>output</span><span class=si>}</span><span class=s1> folder: </span><span class=si>{</span><span class=n>e</span><span class=si>}</span><span class=s1>'</span><span class=p>)</span>
 
@@ -640,11 +645,6 @@
                     <span class=k>raise</span> <span class=n>TrestleError</span><span class=p>(</span><span class=sa>f</span><span class=s1>'YAML error loading yaml header </span><span class=si>{</span><span class=n>args</span><span class=o>.</span><span class=n>yaml_header</span><span class=si>}</span><span class=s1> for ssp generation: </span><span class=si>{</span><span class=n>e</span><span class=si>}</span><span class=s1>'</span><span class=p>)</span>
 
             <span class=n>catalog_path</span> <span class=o>=</span> <span class=n>trestle_root</span> <span class=o>/</span> <span class=sa>f</span><span class=s1>'catalogs/</span><span class=si>{</span><span class=n>args</span><span class=o>.</span><span class=n>name</span><span class=si>}</span><span class=s1>/catalog.json'</span>
-
-            <span class=n>markdown_path</span> <span class=o>=</span> <span class=n>trestle_root</span> <span class=o>/</span> <span class=n>args</span><span class=o>.</span><span class=n>output</span>
-
-            <span class=c1># Validate output path to prevent path traversal</span>
-            <span class=n>PathSecurityValidator</span><span class=o>.</span><span class=n>validate_local_path</span><span class=p>(</span><span class=n>markdown_path</span><span class=p>,</span> <span class=n>trestle_root</span><span class=p>)</span>
 
             <span class=k>return</span> <span class=bp>self</span><span class=o>.</span><span class=n>generate_markdown</span><span class=p>(</span>
                 <span class=n>trestle_root</span><span class=p>,</span> <span class=n>catalog_path</span><span class=p>,</span> <span class=n>markdown_path</span><span class=p>,</span> <span class=n>yaml_header</span><span class=p>,</span> <span class=n>args</span><span class=o>.</span><span class=n>overwrite_header_values</span>
