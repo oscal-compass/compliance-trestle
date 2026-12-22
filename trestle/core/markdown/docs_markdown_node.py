@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, cast
 
 import trestle.core.markdown.markdown_const as md_const
 from trestle.core.markdown.base_markdown_node import BaseMarkdownNode, BaseSectionContent
@@ -30,23 +30,24 @@ logger = logging.getLogger(__name__)
 class DocsSectionContent(BaseSectionContent):
     """A content of the node."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize section content."""
         super().__init__()
-        self.tables = []
-        self.text = []
-        self.code_lines = []
-        self.html_lines = []
-        self.blockquotes = []
-        self.governed_document = []
+        self.tables: List[str] = []
+        self.text: List[str] = []
+        self.code_lines: List[str] = []
+        self.html_lines: List[str] = []
+        self.blockquotes: List[str] = []
+        self.governed_document: List[str] = []
 
-    def union(self, node: DocsMarkdownNode) -> None:
+    def union(self, node: BaseMarkdownNode) -> None:
         """Unites contents together."""
         super().union(node)
-        self.code_lines.extend(node.content.code_lines)
-        self.html_lines.extend(node.content.html_lines)
-        self.tables.extend(node.content.tables)
-        self.blockquotes.extend(node.content.blockquotes)
+        content = cast(DocsSectionContent, node.content)
+        self.code_lines.extend(content.code_lines)
+        self.html_lines.extend(content.html_lines)
+        self.tables.extend(content.tables)
+        self.blockquotes.extend(content.blockquotes)
 
 
 class DocsMarkdownNode(BaseMarkdownNode):
@@ -58,7 +59,7 @@ class DocsMarkdownNode(BaseMarkdownNode):
         self.content: DocsSectionContent = content
 
     @classmethod
-    def build_tree_from_markdown(cls, lines: List[str], governed_header: Optional[str] = None):
+    def build_tree_from_markdown(cls, lines: List[str], governed_header: Optional[str] = None) -> DocsMarkdownNode:
         """Construct a tree out of the given markdown."""
         ob = cls.__new__(cls)
         start_level = ob._get_max_header_lvl(lines)
@@ -117,10 +118,8 @@ class DocsMarkdownNode(BaseMarkdownNode):
             elif (
                 governed_header is not None
                 and self._does_contain(root_key, rf'^[#]+ {governed_header}$')
-                and self._does_contain(line, md_const.GOVERNED_DOC_REGEX)
+                and (match := re.search(md_const.GOVERNED_DOC_REGEX, line)) is not None
             ):
-                regexp = re.compile(md_const.GOVERNED_DOC_REGEX)
-                match = regexp.search(line)
                 header = match.group(0).strip('*').strip(':')
                 content.governed_document.append(header)
                 i += 1
