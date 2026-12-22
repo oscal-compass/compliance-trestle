@@ -37,8 +37,8 @@ def adjust_heading_level(input_md: str, expected: int) -> str:
     """Adjust the header level of a markdown string such that the most significant header matches the expected #'s."""
     output_md = input_md
     mdn = docs_markdown_node.DocsMarkdownNode.build_tree_from_markdown(input_md.split('\n'))
-    if mdn.subnodes:
-        mdn_top_heading = mdn.subnodes[0].get_node_header_lvl()
+    mdn_top_heading = mdn.subnodes[0].get_node_header_lvl() if mdn.subnodes else None
+    if mdn_top_heading is not None:
         delta = int(expected) - mdn_top_heading
         if not delta == 0:
             mdn.change_header_level_by(delta)
@@ -124,8 +124,8 @@ class MDSectionInclude(TrestleJinjaExtension):
         # adjust
         if kwargs is not None:
             expected_heading_level = kwargs.get('heading_level')
-        if expected_heading_level is not None:
-            level = md_section.get_node_header_lvl()
+        level = md_section.get_node_header_lvl()
+        if expected_heading_level is not None and level is not None:
             delta = int(expected_heading_level) - level
             if not delta == 0:
                 md_section.change_header_level_by(delta)
