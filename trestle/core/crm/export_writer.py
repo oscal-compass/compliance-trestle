@@ -28,6 +28,7 @@ from trestle.core.crm.leveraged_statements import (
     StatementResponsibility,
     StatementTree,
 )
+from trestle.core.remote.security import PathSecurityValidator
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ class ExportWriter:
             return
 
         control_path: pathlib.Path = comp_path.joinpath(control_id)
+        # The component title comes from the leveraged SSP and must not escape the inheritance folder
+        PathSecurityValidator.validate_local_path(control_path, self._root_path)
         control_path.mkdir(exist_ok=True, parents=True)
 
         for statement_file_path, leveraged_stm in leveraged_statements.items():
