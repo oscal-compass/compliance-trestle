@@ -366,10 +366,9 @@ def test_https_fetcher_streams_limited_response(tmp_trestle_dir: pathlib.Path, m
     assert response.closed
 
 
-@pytest.mark.usefixtures('mock_public_dns')
 @pytest.mark.parametrize('first_scheme, second_port', [('https', 22), ('sftp', 2222)])
 def test_remote_cache_separates_protocols_and_sftp_ports(
-    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, first_scheme: str, second_port: int
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, mock_public_dns: str, first_scheme: str, second_port: int
 ) -> None:
     """HTTPS and SFTP endpoints must not share responses just because their paths match."""
     monkeypatch.delenv('SSH_KEY', raising=False)
@@ -413,7 +412,7 @@ def test_remote_cache_separates_protocols_and_sftp_ports(
     assert first.get_cached_path() != second.get_cached_path()
     assert first.get_raw() == expected_first
     expected_ports = [22, second_port] if first_scheme == 'sftp' else [second_port]
-    assert connections == [('93.184.216.34', port) for port in expected_ports]
+    assert connections == [(mock_public_dns, port) for port in expected_ports]
 
 
 def test_remote_fetchers_apply_default_size_limit(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:

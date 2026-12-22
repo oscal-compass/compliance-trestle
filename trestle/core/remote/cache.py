@@ -104,6 +104,8 @@ class FetcherBase(ABC):
     def _remote_cache_path(self, parsed_uri: parse.ParseResult) -> pathlib.Path:
         """Key remote entries by request URI, excluding fragments and avoiding legacy collisions."""
         request_uri = parse.urldefrag(self._uri).url
+        # Use the defragmented request URI, retaining userinfo (HTTPS environment-variable placeholders,
+        # not resolved secrets), authority spelling and explicit ports in the key.
         cache_key = hashlib.sha256(request_uri.encode('utf-8')).hexdigest()
         cache_path = self._trestle_cache_path / '.remote' / cache_key / pathlib.Path(parsed_uri.path).name
         PathSecurityValidator.validate_cache_path(cache_path, self._trestle_cache_path)
