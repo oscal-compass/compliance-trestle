@@ -19,8 +19,7 @@
                   return '';
                 }
               });
-            </script> <p>Class to write controls as markdown for docs purposes.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal> 33</span>
-<span class=normal> 34</span>
+            </script> <p>Class to write controls as markdown for docs purposes.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal> 34</span>
 <span class=normal> 35</span>
 <span class=normal> 36</span>
 <span class=normal> 37</span>
@@ -243,7 +242,14 @@
 <span class=normal>254</span>
 <span class=normal>255</span>
 <span class=normal>256</span>
-<span class=normal>257</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>DocsControlWriter</span><span class=p>(</span><span class=n>ControlWriter</span><span class=p>):</span>
+<span class=normal>257</span>
+<span class=normal>258</span>
+<span class=normal>259</span>
+<span class=normal>260</span>
+<span class=normal>261</span>
+<span class=normal>262</span>
+<span class=normal>263</span>
+<span class=normal>264</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>class</span><span class=w> </span><span class=nc>DocsControlWriter</span><span class=p>(</span><span class=n>ControlWriter</span><span class=p>):</span>
 <span class=w>    </span><span class=sd>"""Class to write controls as markdown for docs purposes."""</span>
 
     <span class=k>def</span><span class=w> </span><span class=nf>write_control_with_sections</span><span class=p>(</span>
@@ -290,8 +296,8 @@
         <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span>
         <span class=n>label_column</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>False</span><span class=p>,</span>
         <span class=n>section_dict</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>Dict</span><span class=p>[</span><span class=nb>str</span><span class=p>,</span> <span class=nb>str</span><span class=p>]]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
-        <span class=n>tag_pattern</span><span class=p>:</span> <span class=nb>str</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
-        <span class=n>md_file</span><span class=p>:</span> <span class=n>MDWriter</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
+        <span class=n>tag_pattern</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
+        <span class=n>md_file</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>MDWriter</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
     <span class=p>)</span> <span class=o>-&gt;</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
 <span class=w>        </span><span class=sd>"""Get parameters of a control as a markdown table for ssp_io, with optional third label column."""</span>
 
@@ -322,8 +328,12 @@
                     <span class=p>[</span>
                         <span class=p>[</span>
                             <span class=n>_get_displayname_if_exists</span><span class=p>(</span><span class=n>key</span><span class=p>),</span>
-                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_EMPTY_STRING</span><span class=p>),</span>
-                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>LABEL_OR_CHOICES</span><span class=p>,</span> <span class=kc>True</span><span class=p>),</span>
+                            <span class=n>as_string</span><span class=p>(</span>
+                                <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_EMPTY_STRING</span><span class=p>)</span>
+                            <span class=p>),</span>
+                            <span class=n>as_string</span><span class=p>(</span>
+                                <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>LABEL_OR_CHOICES</span><span class=p>,</span> <span class=kc>True</span><span class=p>)</span>
+                            <span class=p>),</span>
                         <span class=p>]</span>
                         <span class=k>for</span> <span class=n>key</span> <span class=ow>in</span> <span class=n>param_dict</span><span class=o>.</span><span class=n>keys</span><span class=p>()</span>
                     <span class=p>],</span>
@@ -334,7 +344,9 @@
                     <span class=p>[</span>
                         <span class=p>[</span>
                             <span class=n>_get_displayname_if_exists</span><span class=p>(</span><span class=n>key</span><span class=p>),</span>
-                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_LABEL_OR_CHOICES</span><span class=p>),</span>
+                            <span class=n>as_string</span><span class=p>(</span>
+                                <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_LABEL_OR_CHOICES</span><span class=p>)</span>
+                            <span class=p>),</span>
                         <span class=p>]</span>
                         <span class=k>for</span> <span class=n>key</span> <span class=ow>in</span> <span class=n>param_dict</span><span class=o>.</span><span class=n>keys</span><span class=p>()</span>
                     <span class=p>],</span>
@@ -351,7 +363,7 @@
         <span class=k>return</span> <span class=p>[]</span>
 
     <span class=k>def</span><span class=w> </span><span class=nf>_add_control_statement</span><span class=p>(</span>
-        <span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>group_title</span><span class=p>:</span> <span class=nb>str</span><span class=p>,</span> <span class=n>print_group_title</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>True</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=p>:</span> <span class=nb>str</span> <span class=o>=</span> <span class=kc>None</span>
+        <span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>group_title</span><span class=p>:</span> <span class=nb>str</span><span class=p>,</span> <span class=n>print_group_title</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>True</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span>
     <span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
 <span class=w>        </span><span class=sd>"""Add the control statement and items to the md file."""</span>
         <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>new_paragraph</span><span class=p>()</span>
@@ -381,7 +393,7 @@
         <span class=bp>self</span><span class=o>.</span><span class=n>_add_part_and_its_items</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>const</span><span class=o>.</span><span class=n>STATEMENT</span><span class=p>,</span> <span class=n>const</span><span class=o>.</span><span class=n>ITEM</span><span class=p>)</span>
         <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>set_indent_level</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>)</span>
 
-    <span class=k>def</span><span class=w> </span><span class=nf>_add_control_objective</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=p>:</span> <span class=nb>str</span> <span class=o>=</span> <span class=kc>None</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
+    <span class=k>def</span><span class=w> </span><span class=nf>_add_control_objective</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=kc>None</span><span class=p>:</span>
         <span class=k>if</span> <span class=n>control</span><span class=o>.</span><span class=n>parts</span><span class=p>:</span>
             <span class=k>for</span> <span class=n>part</span> <span class=ow>in</span> <span class=n>control</span><span class=o>.</span><span class=n>parts</span><span class=p>:</span>
                 <span class=k>if</span> <span class=n>part</span><span class=o>.</span><span class=n>name</span> <span class=o>==</span> <span class=n>const</span><span class=o>.</span><span class=n>OBJECTIVE_PART</span><span class=p>:</span>
@@ -468,17 +480,16 @@
         <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>set_indent_level</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>)</span>
         <span class=bp>self</span><span class=o>.</span><span class=n>_add_part_and_its_items</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>const</span><span class=o>.</span><span class=n>STATEMENT</span><span class=p>,</span> <span class=n>const</span><span class=o>.</span><span class=n>ITEM</span><span class=p>)</span>
         <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>set_indent_level</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>)</span>
-</code></pre></div></td></tr></table></div> </details> <div class="doc doc-children"> <h5 id=trestle.core.docs_control_writer.DocsControlWriter-functions>Methods:<a href=#trestle.core.docs_control_writer.DocsControlWriter-functions class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.get_control_statement_ssp class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_control_statement_ssp</span><span class=p>(</span><span class=n>control</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.get_control_statement_ssp class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the control statement as formatted markdown from a control formatted for SSP.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>69</span>
-<span class=normal>70</span>
+</code></pre></div></td></tr></table></div> </details> <div class="doc doc-children"> <h5 id=trestle.core.docs_control_writer.DocsControlWriter-functions>Methods:<a href=#trestle.core.docs_control_writer.DocsControlWriter-functions class=headerlink title="Permanent link">¤</a></h5> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.get_control_statement_ssp class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_control_statement_ssp</span><span class=p>(</span><span class=n>control</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.get_control_statement_ssp class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get the control statement as formatted markdown from a control formatted for SSP.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>70</span>
 <span class=normal>71</span>
 <span class=normal>72</span>
-<span class=normal>73</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>get_control_statement_ssp</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
+<span class=normal>73</span>
+<span class=normal>74</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>get_control_statement_ssp</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>)</span> <span class=o>-&gt;</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Get the control statement as formatted markdown from a control formatted for SSP."""</span>
     <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span> <span class=o>=</span> <span class=n>MDWriter</span><span class=p>(</span><span class=kc>None</span><span class=p>)</span>
     <span class=bp>self</span><span class=o>.</span><span class=n>_add_control_statement_ssp</span><span class=p>(</span><span class=n>control</span><span class=p>)</span>
     <span class=k>return</span> <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>get_lines</span><span class=p>()</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.get_param_table class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_param_table</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>label_column</span><span class=o>=</span><span class=kc>False</span><span class=p>,</span> <span class=n>section_dict</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>md_file</span><span class=o>=</span><span class=kc>None</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.get_param_table class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get parameters of a control as a markdown table for ssp_io, with optional third label column.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal> 75</span>
-<span class=normal> 76</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.get_param_table class="doc doc-heading"> <code class="highlight language-python"><span class=n>get_param_table</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>label_column</span><span class=o>=</span><span class=kc>False</span><span class=p>,</span> <span class=n>section_dict</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>tag_pattern</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>md_file</span><span class=o>=</span><span class=kc>None</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.get_param_table class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Get parameters of a control as a markdown table for ssp_io, with optional third label column.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal> 76</span>
 <span class=normal> 77</span>
 <span class=normal> 78</span>
 <span class=normal> 79</span>
@@ -540,13 +551,20 @@
 <span class=normal>135</span>
 <span class=normal>136</span>
 <span class=normal>137</span>
-<span class=normal>138</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>get_param_table</span><span class=p>(</span>
+<span class=normal>138</span>
+<span class=normal>139</span>
+<span class=normal>140</span>
+<span class=normal>141</span>
+<span class=normal>142</span>
+<span class=normal>143</span>
+<span class=normal>144</span>
+<span class=normal>145</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>get_param_table</span><span class=p>(</span>
     <span class=bp>self</span><span class=p>,</span>
     <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span>
     <span class=n>label_column</span><span class=p>:</span> <span class=nb>bool</span> <span class=o>=</span> <span class=kc>False</span><span class=p>,</span>
     <span class=n>section_dict</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>Dict</span><span class=p>[</span><span class=nb>str</span><span class=p>,</span> <span class=nb>str</span><span class=p>]]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
-    <span class=n>tag_pattern</span><span class=p>:</span> <span class=nb>str</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
-    <span class=n>md_file</span><span class=p>:</span> <span class=n>MDWriter</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
+    <span class=n>tag_pattern</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=nb>str</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
+    <span class=n>md_file</span><span class=p>:</span> <span class=n>Optional</span><span class=p>[</span><span class=n>MDWriter</span><span class=p>]</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
 <span class=p>)</span> <span class=o>-&gt;</span> <span class=n>List</span><span class=p>[</span><span class=nb>str</span><span class=p>]:</span>
 <span class=w>    </span><span class=sd>"""Get parameters of a control as a markdown table for ssp_io, with optional third label column."""</span>
 
@@ -577,8 +595,12 @@
                 <span class=p>[</span>
                     <span class=p>[</span>
                         <span class=n>_get_displayname_if_exists</span><span class=p>(</span><span class=n>key</span><span class=p>),</span>
-                        <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_EMPTY_STRING</span><span class=p>),</span>
-                        <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>LABEL_OR_CHOICES</span><span class=p>,</span> <span class=kc>True</span><span class=p>),</span>
+                        <span class=n>as_string</span><span class=p>(</span>
+                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_EMPTY_STRING</span><span class=p>)</span>
+                        <span class=p>),</span>
+                        <span class=n>as_string</span><span class=p>(</span>
+                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>LABEL_OR_CHOICES</span><span class=p>,</span> <span class=kc>True</span><span class=p>)</span>
+                        <span class=p>),</span>
                     <span class=p>]</span>
                     <span class=k>for</span> <span class=n>key</span> <span class=ow>in</span> <span class=n>param_dict</span><span class=o>.</span><span class=n>keys</span><span class=p>()</span>
                 <span class=p>],</span>
@@ -589,7 +611,9 @@
                 <span class=p>[</span>
                     <span class=p>[</span>
                         <span class=n>_get_displayname_if_exists</span><span class=p>(</span><span class=n>key</span><span class=p>),</span>
-                        <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_LABEL_OR_CHOICES</span><span class=p>),</span>
+                        <span class=n>as_string</span><span class=p>(</span>
+                            <span class=n>ControlInterface</span><span class=o>.</span><span class=n>param_to_str</span><span class=p>(</span><span class=n>param_dict</span><span class=p>[</span><span class=n>key</span><span class=p>],</span> <span class=n>ParameterRep</span><span class=o>.</span><span class=n>VALUE_OR_LABEL_OR_CHOICES</span><span class=p>)</span>
+                        <span class=p>),</span>
                     <span class=p>]</span>
                     <span class=k>for</span> <span class=n>key</span> <span class=ow>in</span> <span class=n>param_dict</span><span class=o>.</span><span class=n>keys</span><span class=p>()</span>
                 <span class=p>],</span>
@@ -604,8 +628,7 @@
         <span class=k>return</span> <span class=bp>self</span><span class=o>.</span><span class=n>_md_file</span><span class=o>.</span><span class=n>get_lines</span><span class=p>()</span>
 
     <span class=k>return</span> <span class=p>[]</span>
-</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.write_control_with_sections class="doc doc-heading"> <code class="highlight language-python"><span class=n>write_control_with_sections</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>profile</span><span class=p>,</span> <span class=n>group_title</span><span class=p>,</span> <span class=n>sections</span><span class=p>,</span> <span class=n>sections_dict</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>label_column</span><span class=o>=</span><span class=kc>True</span><span class=p>,</span> <span class=n>add_group_to_title</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.write_control_with_sections class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Write the control into markdown file with specified sections.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>36</span>
-<span class=normal>37</span>
+</code></pre></div></td></tr></table></div> </details> </div> </div> <div class="doc doc-object doc-function"> <h6 id=trestle.core.docs_control_writer.DocsControlWriter.write_control_with_sections class="doc doc-heading"> <code class="highlight language-python"><span class=n>write_control_with_sections</span><span class=p>(</span><span class=n>control</span><span class=p>,</span> <span class=n>profile</span><span class=p>,</span> <span class=n>group_title</span><span class=p>,</span> <span class=n>sections</span><span class=p>,</span> <span class=n>sections_dict</span><span class=o>=</span><span class=kc>None</span><span class=p>,</span> <span class=n>label_column</span><span class=o>=</span><span class=kc>True</span><span class=p>,</span> <span class=n>add_group_to_title</span><span class=o>=</span><span class=kc>False</span><span class=p>)</span></code> <a href=#trestle.core.docs_control_writer.DocsControlWriter.write_control_with_sections class=headerlink title="Permanent link">¤</a></h6> <div class="doc doc-contents "> <p>Write the control into markdown file with specified sections.</p> <details class=mkdocstrings-source> <summary>Source code in <code>trestle/core/docs_control_writer.py</code></summary> <div class=highlight><table class=highlighttable><tr><td class=linenos><div class=linenodiv><pre><span></span><span class=normal>37</span>
 <span class=normal>38</span>
 <span class=normal>39</span>
 <span class=normal>40</span>
@@ -635,7 +658,8 @@
 <span class=normal>64</span>
 <span class=normal>65</span>
 <span class=normal>66</span>
-<span class=normal>67</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>write_control_with_sections</span><span class=p>(</span>
+<span class=normal>67</span>
+<span class=normal>68</span></pre></div></td><td class=code><div><pre><span></span><code><span class=k>def</span><span class=w> </span><span class=nf>write_control_with_sections</span><span class=p>(</span>
     <span class=bp>self</span><span class=p>,</span>
     <span class=n>control</span><span class=p>:</span> <span class=n>cat</span><span class=o>.</span><span class=n>Control</span><span class=p>,</span>
     <span class=n>profile</span><span class=p>:</span> <span class=n>prof</span><span class=o>.</span><span class=n>Profile</span><span class=p>,</span>
