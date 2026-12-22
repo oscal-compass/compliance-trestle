@@ -18,6 +18,7 @@
 import copy
 import pathlib
 import shutil
+import time
 from typing import List, Tuple
 
 import pytest
@@ -316,6 +317,16 @@ def test_profile_resolver_param_sub() -> None:
     param_dict = {id_1: param_1, id_10: param_10}
     new_text = ControlInterface._replace_params(param_text, param_dict)
     assert new_text == 'Make sure that the cat is very well fed today.  Very well fed!'
+
+
+def test_replace_params_redos() -> None:
+    """Test _replace_params regex performance against ReDoS with unclosed braces."""
+    payload = '{{' * 32000
+    t0 = time.perf_counter()
+    new_text = ControlInterface._replace_params(payload, {})
+    elapsed = time.perf_counter() - t0
+    assert new_text == payload
+    assert elapsed < 1.0
 
 
 def test_parameter_resolution(tmp_trestle_dir: pathlib.Path) -> None:
