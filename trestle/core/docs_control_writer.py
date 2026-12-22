@@ -22,6 +22,7 @@ import trestle.oscal.profile as prof
 from trestle.common import const
 from trestle.common.err import TrestleError
 from trestle.common.list_utils import as_filtered_list, as_list
+from trestle.common.str_utils import as_string
 from trestle.core.control_interface import ControlInterface, ParameterRep, PartInfo
 from trestle.core.control_writer import ControlWriter
 from trestle.core.jinja.sanitize import neutralize_jinja_delimiters
@@ -77,8 +78,8 @@ class DocsControlWriter(ControlWriter):
         control: cat.Control,
         label_column: bool = False,
         section_dict: Optional[Dict[str, str]] = None,
-        tag_pattern: str = None,
-        md_file: MDWriter = None,
+        tag_pattern: Optional[str] = None,
+        md_file: Optional[MDWriter] = None,
     ) -> List[str]:
         """Get parameters of a control as a markdown table for ssp_io, with optional third label column."""
 
@@ -109,8 +110,12 @@ class DocsControlWriter(ControlWriter):
                     [
                         [
                             _get_displayname_if_exists(key),
-                            ControlInterface.param_to_str(param_dict[key], ParameterRep.VALUE_OR_EMPTY_STRING),
-                            ControlInterface.param_to_str(param_dict[key], ParameterRep.LABEL_OR_CHOICES, True),
+                            as_string(
+                                ControlInterface.param_to_str(param_dict[key], ParameterRep.VALUE_OR_EMPTY_STRING)
+                            ),
+                            as_string(
+                                ControlInterface.param_to_str(param_dict[key], ParameterRep.LABEL_OR_CHOICES, True)
+                            ),
                         ]
                         for key in param_dict.keys()
                     ],
@@ -121,7 +126,9 @@ class DocsControlWriter(ControlWriter):
                     [
                         [
                             _get_displayname_if_exists(key),
-                            ControlInterface.param_to_str(param_dict[key], ParameterRep.VALUE_OR_LABEL_OR_CHOICES),
+                            as_string(
+                                ControlInterface.param_to_str(param_dict[key], ParameterRep.VALUE_OR_LABEL_OR_CHOICES)
+                            ),
                         ]
                         for key in param_dict.keys()
                     ],
@@ -138,7 +145,7 @@ class DocsControlWriter(ControlWriter):
         return []
 
     def _add_control_statement(
-        self, control: cat.Control, group_title: str, print_group_title: bool = True, tag_pattern: str = None
+        self, control: cat.Control, group_title: str, print_group_title: bool = True, tag_pattern: Optional[str] = None
     ) -> None:
         """Add the control statement and items to the md file."""
         self._md_file.new_paragraph()
@@ -168,7 +175,7 @@ class DocsControlWriter(ControlWriter):
         self._add_part_and_its_items(control, const.STATEMENT, const.ITEM)
         self._md_file.set_indent_level(-1)
 
-    def _add_control_objective(self, control: cat.Control, tag_pattern: str = None) -> None:
+    def _add_control_objective(self, control: cat.Control, tag_pattern: Optional[str] = None) -> None:
         if control.parts:
             for part in control.parts:
                 if part.name == const.OBJECTIVE_PART:
