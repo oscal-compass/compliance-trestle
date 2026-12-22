@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 class MDWriter:
     """Simple class to create markdown files."""
 
-    def __init__(self, file_path: pathlib.Path, header_comments_dict: Optional[Dict[str, str]] = None):
+    def __init__(self, file_path: Optional[pathlib.Path], header_comments_dict: Optional[Dict[str, str]] = None):
         """Initialize the class."""
         self._file_path = file_path
         self._lines: List[str] = []
@@ -52,9 +52,15 @@ class MDWriter:
     def _add_indent_level(self, delta: int) -> None:
         self._indent_level += delta
 
+    def _require_file_path(self) -> pathlib.Path:
+        """Return the file path, raising if this writer was created without one."""
+        if self._file_path is None:
+            raise TrestleError('This markdown writer has no file path, so it cannot access a file.')
+        return self._file_path
+
     def exists(self) -> bool:
         """Check if the file already exists."""
-        return self._file_path.exists()
+        return self._require_file_path().exists()
 
     def add_yaml_header(self, header: Dict[str, Any]) -> None:
         """Add the yaml header."""
@@ -140,10 +146,11 @@ class MDWriter:
 
     def write_out(self) -> None:
         """Write out the markdown file."""
+        file_path = self._require_file_path()
         self._check_header()
         try:
-            self._file_path.parent.mkdir(exist_ok=True, parents=True)
-            with open(self._file_path, 'w', encoding=const.FILE_ENCODING) as f:
+            file_path.parent.mkdir(exist_ok=True, parents=True)
+            with open(file_path, 'w', encoding=const.FILE_ENCODING) as f:
                 # Make sure yaml header is written first
                 if self._yaml_header:
                     f.write('---\n')
@@ -159,7 +166,7 @@ class MDWriter:
             # insert helpful comments into the header happens after header is written out
             for tag, comment in as_dict(self._header_comments_dict).items():
                 if tag in as_dict(self._yaml_header):
-                    file_utils.insert_text_in_file(self._file_path, tag, comment)
+                    file_utils.insert_text_in_file(file_path, tag, comment)
         except OSError as e:
             logger.debug(f'md_writer error attempting to write out md file {self._file_path} {e}')
             raise TrestleError(f'Error attempting to write out md file {self._file_path} {e}')
