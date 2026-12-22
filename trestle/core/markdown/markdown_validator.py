@@ -22,7 +22,6 @@ from typing import Any, Dict, List, Optional
 
 import trestle.core.markdown.markdown_const as md_const
 from trestle.common.err import TrestleError
-from trestle.common.list_utils import as_list
 from trestle.core.commands.author.consts import START_TEMPLATE_VERSION, TEMPLATE_VERSION_HEADER
 from trestle.core.markdown.docs_markdown_node import DocsMarkdownNode
 
@@ -35,7 +34,7 @@ class MarkdownValidator:
     def __init__(
         self,
         tmp_path: pathlib.Path,
-        template_header: Dict,
+        template_header: Dict[str, Any],
         template_tree: DocsMarkdownNode,
         validate_yaml_header: bool,
         validate_md_body: bool,
@@ -57,7 +56,7 @@ class MarkdownValidator:
             )
         if 'Version' in self.template_header.keys() and self.template_header['Version'] != self.template_version:
             raise TrestleError(f'Version does not match template-version in template: {self.template_path}.')
-        self._ignore_headers = []
+        self._ignore_headers: List[str] = []
         for key in self.template_header.keys():
             if key.lower().startswith('x-trestle-'):
                 self._ignore_headers.append(key.lower())
@@ -66,7 +65,7 @@ class MarkdownValidator:
                         self._ignore_headers.append(key2.lower())
 
     def is_valid_against_template(
-        self, instance: pathlib.Path, instance_header: Dict, instance_tree: DocsMarkdownNode
+        self, instance: pathlib.Path, instance_header: Dict[str, Any], instance_tree: DocsMarkdownNode
     ) -> bool:
         """
         Validate instance markdown against template.
@@ -149,7 +148,7 @@ class MarkdownValidator:
 
     @classmethod
     def compare_keys(
-        cls, template: Dict[str, Any], candidate: Dict[str, Any], ignore_fields: Optional[Dict[str, Any]] = None
+        cls, template: Dict[str, Any], candidate: Dict[str, Any], ignore_fields: Optional[List[str]] = None
     ) -> bool:
         """
         Compare a template dictionary against a candidate as to whether key structure is maintained.
@@ -217,13 +216,13 @@ class MarkdownValidator:
                 f'Headings in the instance: {instance} were removed. '
                 f'Expected {len(template_keys)} headings, but found only {template_header_pointer}.'
             )
-            for result in as_list(diff_keys):
+            for result in diff_keys:
                 logger.info(f'Heading {result} in the instance: {instance} was removed or not present ')
             return False
         return True
 
     @classmethod
-    def extract_template_version(cls, header: Dict[str, Any]) -> Optional[str]:
+    def extract_template_version(cls, header: Dict[str, Any]) -> str:
         """
         Extract the template version from the header.
 
