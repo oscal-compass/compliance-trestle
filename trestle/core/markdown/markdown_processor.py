@@ -18,7 +18,7 @@
 import logging
 import pathlib
 import traceback
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import cmarkgfm
 
@@ -52,7 +52,7 @@ class MarkdownProcessor:
 
     def process_markdown(
         self, md_path: pathlib.Path, read_header: bool = True, read_body: bool = True
-    ) -> Tuple[Dict, DocsMarkdownNode]:
+    ) -> Tuple[Dict[str, Any], DocsMarkdownNode]:
         """Parse the markdown and builds the tree to operate over it."""
         header, markdown_wo_header = self.read_markdown_wo_processing(md_path, read_header, read_body)
 
@@ -67,7 +67,7 @@ class MarkdownProcessor:
         md_path: pathlib.Path,
         cli_section_dict: Dict[str, str] = None,
         part_label_to_id_map: Dict[str, str] = None,
-    ) -> Tuple[Dict, ControlMarkdownNode]:
+    ) -> Tuple[Dict[str, Any], ControlMarkdownNode]:
         """Parse control markdown and build tree with identified OSCAL components."""
         try:
             header, markdown_wo_header = self.read_markdown_wo_processing(md_path, read_header=True, read_body=True)
@@ -93,7 +93,7 @@ class MarkdownProcessor:
 
     def read_markdown_wo_processing(
         self, md_path: pathlib.Path, read_header: bool = True, read_body: bool = True
-    ) -> Tuple[Dict, str]:
+    ) -> Tuple[Dict[str, Any], str]:
         """Read markdown header to dictionary and body to string."""
         try:
             contents = frontmatter.loads(md_path.open('r', encoding=const.FILE_ENCODING).read())

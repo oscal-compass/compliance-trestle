@@ -34,13 +34,13 @@ class MDWriter:
     def __init__(self, file_path: pathlib.Path, header_comments_dict: Optional[Dict[str, str]] = None):
         """Initialize the class."""
         self._file_path = file_path
-        self._lines = []
+        self._lines: List[str] = []
         self._indent_level = 0
         self._indent_size = 2
         self._yaml_header = None
         self._header_comments_dict = header_comments_dict
 
-    def _current_indent_space(self):
+    def _current_indent_space(self) -> str:
         if self._indent_level <= 0:
             return ''
         return ' ' * (self._indent_level * self._indent_size)
@@ -56,7 +56,7 @@ class MDWriter:
         """Check if the file already exists."""
         return self._file_path.exists()
 
-    def add_yaml_header(self, header: dict) -> None:
+    def add_yaml_header(self, header: Dict[str, Any]) -> None:
         """Add the yaml header."""
         self._yaml_header = header
 
@@ -87,7 +87,7 @@ class MDWriter:
         self.new_paragraph()
         self.new_line(line)
 
-    def new_paragraph(self):
+    def new_paragraph(self) -> None:
         """Start a new paragraph."""
         self.new_line('')
 
@@ -124,7 +124,7 @@ class MDWriter:
                 self.new_list(item)
             self._add_indent_level(-1)
 
-    def new_table(self, table_list: List[List[str]], header: List[str]):
+    def new_table(self, table_list: List[List[str]], header: List[str]) -> None:
         """Add table to the markdown. All rows must be of equal length."""
         header_str = '| ' + ' | '.join(header) + ' |'
         sep_str = '|---' * len(header) + '|'
