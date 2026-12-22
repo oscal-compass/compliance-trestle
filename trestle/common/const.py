@@ -270,7 +270,7 @@ TRESTLE_HREF_REGEX = '^trestle://[^/]'
 MATCH_ALL_EXCEPT_LETTERS_UNDERSCORE_SPACE_REGEX = '[^a-zA-Z0-9-_ \n]'
 
 # extracts foo and bar from ...[foo](bar)...
-MARKDOWN_URL_REGEX = r'\[([^\]]+)\]\(([^)]+)\)'
+MARKDOWN_URL_REGEX = r'\[([^\[\]]+)\]\(([^()]+)\)'
 
 # Governed header template version
 TEMPLATE_VERSION_REGEX = r'[0-9]+.[0-9]+.[0-9]+'

@@ -70,10 +70,15 @@ class CatalogGenerate(AuthorCommonCommand):
             if not file_utils.is_directory_name_allowed(args.output):
                 raise TrestleError(f'{args.output} is not an allowed directory name')
 
+            markdown_path = trestle_root / args.output
+
+            # Validate output path (resolves symlinks) before anything is deleted
+            PathSecurityValidator.validate_local_path(markdown_path, trestle_root)
+
             if args.force_overwrite:
                 try:
                     logger.info(f'Overwriting the content in {args.output} folder.')
-                    clear_folder(pathlib.Path(args.output))
+                    clear_folder(markdown_path)
                 except TrestleError as e:  # pragma: no cover
                     raise TrestleError(f'Unable to overwrite contents in {args.output} folder: {e}')
 
@@ -87,11 +92,6 @@ class CatalogGenerate(AuthorCommonCommand):
                     raise TrestleError(f'YAML error loading yaml header {args.yaml_header} for ssp generation: {e}')
 
             catalog_path = trestle_root / f'catalogs/{args.name}/catalog.json'
-
-            markdown_path = trestle_root / args.output
-
-            # Validate output path to prevent path traversal
-            PathSecurityValidator.validate_local_path(markdown_path, trestle_root)
 
             return self.generate_markdown(
                 trestle_root, catalog_path, markdown_path, yaml_header, args.overwrite_header_values

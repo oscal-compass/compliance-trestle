@@ -234,7 +234,7 @@ class CatalogHelper:
     def _resolve_parms_for_control(self, control: Control, utext: str) -> str:
         """Resolve parms for control."""
         rtext = utext
-        staches: List[str] = re.findall(r'{{.*?}}', utext)
+        staches: List[str] = re.findall(r'{{[^{}]*}}', utext)
         if staches:
             for stach in staches:
                 parm_id = stach

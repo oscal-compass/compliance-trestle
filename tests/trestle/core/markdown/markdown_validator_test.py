@@ -16,6 +16,8 @@
 """Tests for trestle markdown_validator module."""
 
 import pathlib
+import re
+import time
 from typing import Any, Dict
 
 import pytest
@@ -23,6 +25,7 @@ import pytest
 from tests.test_utils import TEST_DIR
 
 import trestle.common.err as err
+from trestle.core.markdown import markdown_const as md_const
 from trestle.core.markdown.markdown_api import MarkdownAPI
 from trestle.core.markdown.markdown_validator import MarkdownValidator
 
@@ -316,6 +319,16 @@ def test_bad_unicode_in_parsetree(tmp_path: pathlib.Path):
     with pytest.raises(err.TrestleError):
         md_api = MarkdownAPI()
         md_api.load_validator_with_template(bad_file, False, False)
+
+
+def test_substitution_regex_redos() -> None:
+    """Test SUBSTITUTION_REGEX performance against ReDoS with unclosed braces."""
+    payload = '{' * 32000
+    t0 = time.perf_counter()
+    match = re.search(md_const.SUBSTITUTION_REGEX, payload)
+    elapsed = time.perf_counter() - t0
+    assert match is None
+    assert elapsed < 1.0
 
 
 def test_broken_yaml_header(testdata_dir: pathlib.Path):
