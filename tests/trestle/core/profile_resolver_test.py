@@ -18,7 +18,8 @@
 import copy
 import pathlib
 import shutil
-from typing import List, Tuple
+import time
+from typing import List, Optional, Tuple
 
 import pytest
 
@@ -318,6 +319,16 @@ def test_profile_resolver_param_sub() -> None:
     assert new_text == 'Make sure that the cat is very well fed today.  Very well fed!'
 
 
+def test_replace_params_redos() -> None:
+    """Test _replace_params regex performance against ReDoS with unclosed braces."""
+    payload = '{{' * 32000
+    t0 = time.perf_counter()
+    new_text = ControlInterface._replace_params(payload, {})
+    elapsed = time.perf_counter() - t0
+    assert new_text == payload
+    assert elapsed < 1.0
+
+
 def test_parameter_resolution(tmp_trestle_dir: pathlib.Path) -> None:
     """Test whether expected order of operations is preserved for parameter substution."""
     test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)
@@ -458,6 +469,54 @@ def test_add_props_by_id_before_after_top_level_part(position: prof.PositionVali
 
     assert [prop.value for prop in control.props] == ['added']
     assert control.parts[0].props is None
+
+
+@pytest.mark.parametrize(
+    'position',
+    [
+        prof.PositionValidValues.before,
+        prof.PositionValidValues.after,
+        prof.PositionValidValues.starting,
+        prof.PositionValidValues.ending,
+        None,
+    ],
+)
+def test_add_params_by_id_nested_part_rejected(position: Optional[prof.PositionValidValues]) -> None:
+    """Test that an add whose params would land on a part is rejected and leaves the control unchanged."""
+    target_part = com.Part(id='ac-1_smt.a', name='item')
+    statement = com.Part(id='ac-1_smt', name='statement', parts=[target_part])
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[statement])
+    original = control.model_copy(deep=True)
+    add = prof.Add(
+        by_id='ac-1_smt.a',
+        position=position,
+        parts=[com.Part(id='ac-1_smt.new', name='item', prose='Review every {{ insert: param, ac-1_prm_9 }}.')],
+        params=[com.Parameter1(id='ac-1_prm_9', label='period')],
+    )
+
+    with pytest.raises(TrestleError, match='separate add with no by-id'):
+        Modify._add_to_control(control, add)
+
+    assert control == original
+
+
+def test_add_params_and_parts_split_into_two_adds() -> None:
+    """Test the split that the error suggests: params in a control-level add, parts in the by_id add."""
+    target_part = com.Part(id='ac-1_smt.a', name='item')
+    statement = com.Part(id='ac-1_smt', name='statement', parts=[target_part])
+    control = cat.Control(id='ac-1', title='Policy and Procedures', parts=[statement])
+    params_add = prof.Add(position=prof.PositionValidValues.starting, params=[com.Parameter1(id='ac-1_prm_9')])
+    parts_add = prof.Add(
+        by_id='ac-1_smt.a',
+        position=prof.PositionValidValues.after,
+        parts=[com.Part(id='ac-1_smt.new', name='item', prose='Review every {{ insert: param, ac-1_prm_9 }}.')],
+    )
+
+    Modify._add_to_control(control, params_add)
+    Modify._add_to_control(control, parts_add)
+
+    assert [param.id for param in control.params] == ['ac-1_prm_9']
+    assert [part.id for part in control.parts[0].parts] == ['ac-1_smt.a', 'ac-1_smt.new']
 
 
 def test_get_control_and_group_info_from_catalog(tmp_trestle_dir: pathlib.Path) -> None:

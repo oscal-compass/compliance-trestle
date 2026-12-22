@@ -910,7 +910,7 @@ class ControlInterface:
         if param_rep == ParameterRep.LEAVE_MOUSTACHE:
             return text
         orig_text = text
-        staches: List[str] = re.findall(r'{{.*?}}', text)
+        staches: List[str] = re.findall(r'{{[^{}]*}}', text)
         if not staches:
             return text
         # now have list of all staches including braces, e.g. ['{{foo}}', '{{bar}}']
