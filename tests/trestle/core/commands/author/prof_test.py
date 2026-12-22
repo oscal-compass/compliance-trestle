@@ -1011,6 +1011,22 @@ def test_profile_force_overwrite(tmp_trestle_dir: pathlib.Path, monkeypatch: Mon
     assert fc.files_unchanged()
 
 
+def test_profile_force_overwrite_symlink_outside_workspace(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch
+) -> None:
+    """--force-overwrite through an in-workspace symlink to outside must not delete anything outside."""
+    test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)
+
+    outside = tmp_trestle_dir.parent / 'outside_symlink_target_profile'
+    (outside / 'sub').mkdir(parents=True)
+    (outside / 'sub' / 'keep.txt').write_text('keep')
+    (tmp_trestle_dir / 'symdir').symlink_to(outside, target_is_directory=True)
+
+    prof_generate = 'trestle author profile-generate -n test_profile_f -o symdir/sub --force-overwrite'
+    test_utils.execute_command_and_assert(prof_generate, 1, monkeypatch)
+    assert (outside / 'sub' / 'keep.txt').read_text() == 'keep'
+
+
 def test_profile_resolve_assignment(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
     """Test profile resolve to create resolved profile catalog in assignment mode."""
     test_utils.setup_for_multi_profile(tmp_trestle_dir, False, False)
