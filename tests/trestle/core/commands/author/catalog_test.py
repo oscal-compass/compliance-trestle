@@ -636,6 +636,23 @@ def test_catalog_force_overwrite(tmp_trestle_dir: pathlib.Path, monkeypatch: Mon
     assert fc.files_unchanged()
 
 
+def test_catalog_force_overwrite_symlink_outside_workspace(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch
+) -> None:
+    """--force-overwrite through an in-workspace symlink to outside must not delete anything outside."""
+    catalog = cat.Catalog.oscal_read(test_utils.JSON_TEST_DATA_PATH / test_utils.SIMPLIFIED_NIST_CATALOG_NAME)
+    ModelUtils.save_top_level_model(catalog, tmp_trestle_dir, 'my_catalog', FileContentType.JSON)
+
+    outside = tmp_trestle_dir.parent / 'outside_symlink_target_catalog'
+    (outside / 'sub').mkdir(parents=True)
+    (outside / 'sub' / 'keep.txt').write_text('keep')
+    (tmp_trestle_dir / 'symdir').symlink_to(outside, target_is_directory=True)
+
+    cmd = 'trestle author catalog-generate -n my_catalog -o symdir/sub --force-overwrite'
+    test_utils.execute_command_and_assert(cmd, 1, monkeypatch)
+    assert (outside / 'sub' / 'keep.txt').read_text() == 'keep'
+
+
 def test_catalog_assemble_output_path_traversal(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
     """Test that catalog-assemble rejects an output name that escapes the catalogs directory."""
     catalog = cat.Catalog.oscal_read(test_utils.JSON_TEST_DATA_PATH / test_utils.SIMPLIFIED_NIST_CATALOG_NAME)
