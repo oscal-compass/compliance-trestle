@@ -1,4 +1,4 @@
-# Copyright (c) 2026 IBM Corp. All rights reserved.
+# Copyright (c) 2026 The OSCAL Compass Authors. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ def test_control_writer_md_file_not_initialized() -> None:
     """Test that using the md writer before it is created raises a TrestleError."""
     writer = ControlWriter()
     with pytest.raises(TrestleError):
-        writer._insert_rules(['rule_1'], 3)
+        _ = writer._md_file
 
 
 def test_control_writer_md_file_set() -> None:
