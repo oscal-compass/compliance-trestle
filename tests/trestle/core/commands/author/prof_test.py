@@ -14,10 +14,12 @@
 """Tests for the profile author module."""
 
 import argparse
+import os
 import pathlib
 import shutil
 import sys
 from typing import Dict, Optional, Tuple
+from unittest.mock import Mock
 
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -38,6 +40,7 @@ from trestle.common import file_utils
 from trestle.common.err import TrestleError
 from trestle.common.list_utils import comma_colon_sep_to_dict, comma_sep_to_list
 from trestle.common.model_utils import ModelUtils
+from trestle.core.catalog.catalog_api import CatalogAPI
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.commands.author.prof import ProfileAssemble, ProfileGenerate, ProfileInherit
 from trestle.core.control_interface import ControlInterface
@@ -1652,3 +1655,88 @@ def test_profile_inherit_load_leveraged_ssp_not_found(tmp_trestle_dir: pathlib.P
     """ProfileInherit._load_leveraged_ssp lines 680-681: missing SSP raises TrestleError."""
     with pytest.raises(TrestleError, match='not found'):
         ProfileInherit._load_leveraged_ssp(tmp_trestle_dir, 'nonexistent_ssp')
+
+
+def test_profile_generate_force_overwrite_validates_inputs_and_trestle_root(
+    tmp_trestle_dir: pathlib.Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: MonkeyPatch
+) -> None:
+    """Test profile-generate -fo validates source/options and resolves -o under trestle_root before clearing."""
+    test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)
+    test_utils.execute_command_and_assert(
+        f'trestle author profile-generate -n test_profile_f -o {md_name} --force-overwrite', 0, monkeypatch
+    )
+
+    md_dir = tmp_trestle_dir / md_name
+    sentinel = md_dir / 'ac/ac-5.md'
+    stale_sentinel = md_dir / 'stale.txt'
+    stale_sentinel.write_text('stale', encoding='utf-8')
+    before = sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md'))
+    assert sentinel.exists()
+
+    canary = tmp_path_factory.mktemp('trestle_prof_canary')
+    canary_file = canary / 'important.txt'
+    canary_file.write_text('keep', encoding='utf-8')
+    rel_canary = pathlib.Path(os.path.relpath(canary, tmp_trestle_dir)).as_posix()
+    assert (tmp_trestle_dir / rel_canary).resolve() == canary.resolve()
+
+    bad_prof_dir = tmp_trestle_dir / 'profiles/bad_prof'
+    bad_prof_dir.mkdir(parents=True, exist_ok=True)
+    (bad_prof_dir / 'profile.json').write_text('{corrupt json', encoding='utf-8')
+
+    broken_prof_dir = tmp_trestle_dir / 'profiles/broken_import_prof'
+    broken_prof_dir.mkdir(parents=True, exist_ok=True)
+    prof_path = tmp_trestle_dir / 'profiles/test_profile_f/profile.json'
+    src_prof_text = prof_path.read_text(encoding='utf-8')
+    assert 'test_profile_b' in src_prof_text
+    (broken_prof_dir / 'profile.json').write_text(
+        src_prof_text.replace('test_profile_b', 'nonexistent_profile'), encoding='utf-8'
+    )
+
+    bad_yaml = test_utils.YAML_TEST_DATA_PATH / 'bad_simple.yaml'
+    missing_yaml = tmp_trestle_dir / 'missing_header.yaml'
+
+    for fail_cmd in (
+        f'trestle author profile-generate -n test_profile_typo -o {md_name} --force-overwrite',
+        f'trestle author profile-generate -n bad_prof -o {md_name} --force-overwrite',
+        f'trestle author profile-generate -n broken_import_prof -o {md_name} --force-overwrite',
+        f'trestle author profile-generate -n test_profile_f -o {md_name} -y {bad_yaml} --force-overwrite',
+        f'trestle author profile-generate -n test_profile_f -o {md_name} -y {missing_yaml} --force-overwrite',
+        f'trestle author profile-generate -n test_profile_f -o {md_name} -s statement:Bad --force-overwrite',
+        'trestle author profile-generate -n test_profile_f -o profiles --force-overwrite',
+        f'trestle author profile-generate -n test_profile_f -o {rel_canary} --force-overwrite',
+        f'trestle author profile-generate -n test_profile_f -o {canary} --force-overwrite',
+    ):
+        test_utils.execute_command_and_assert(fail_cmd, 1, monkeypatch)
+        assert prof_path.exists()
+        assert canary_file.read_text(encoding='utf-8') == 'keep'
+        assert stale_sentinel.exists()
+        assert sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md')) == before
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr('trestle.core.commands.author.prof.clear_folder', Mock(side_effect=TrestleError('clear failed')))
+        with pytest.raises(TrestleError) as exc_info:
+            ProfileGenerate().generate_markdown(tmp_trestle_dir, prof_path, md_dir, {}, False, None, None, True)
+        assert str(exc_info.value) == f'Unable to overwrite contents of {md_dir}: clear failed'
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr(CatalogAPI, 'write_catalog_as_markdown', Mock(side_effect=TrestleError('write failed')))
+        with pytest.raises(TrestleError) as exc_info:
+            ProfileGenerate().generate_markdown(tmp_trestle_dir, prof_path, md_dir, {}, False, None, None, False)
+        assert str(exc_info.value) == 'Error generating the catalog as markdown: write failed'
+
+    outside_cwd = tmp_path_factory.mktemp('trestle_prof_outside_cwd')
+    outside_same_name = outside_cwd / md_name
+    outside_same_name.mkdir(parents=True, exist_ok=True)
+    cwd_file = outside_same_name / 'keep_me.md'
+    cwd_file.write_text('unrelated local file', encoding='utf-8')
+    with MonkeyPatch.context() as mp:
+        mp.chdir(outside_cwd)
+        test_utils.execute_command_and_assert(
+            f'trestle author profile-generate -tr {tmp_trestle_dir} -n test_profile_f -o {md_name} --force-overwrite',
+            0,
+            mp,
+        )
+    assert pathlib.Path.cwd().resolve() == tmp_trestle_dir.resolve()
+    assert cwd_file.exists()
+    assert not stale_sentinel.exists()
+    assert sentinel.exists()

@@ -15,9 +15,11 @@
 
 import argparse
 import copy
+import os
 import pathlib
 import shutil
 import sys
+from unittest.mock import Mock
 
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -29,6 +31,7 @@ from tests import test_utils
 
 from trestle.cli import Trestle
 from trestle.common import const, file_utils
+from trestle.common.err import TrestleError
 from trestle.common.model_utils import ModelUtils
 from trestle.core.catalog.catalog_api import CatalogAPI
 from trestle.core.catalog.catalog_interface import CatalogInterface
@@ -836,3 +839,79 @@ def test_catalog_tab_in_statement(tmp_trestle_dir: pathlib.Path, monkeypatch: Mo
     statement_part_n = control.parts[0].parts[1]
     assert statement_part_n.id == 'ac-2_smt.n'
     assert statement_part_n.parts[0].id == 'ac-2_smt.n.n.1'
+
+
+def test_catalog_generate_force_overwrite_validates_inputs_and_trestle_root(
+    tmp_trestle_dir: pathlib.Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: MonkeyPatch
+) -> None:
+    """Test catalog-generate -fo validates source and resolves -o under trestle_root before clearing."""
+    cat_dir = tmp_trestle_dir / 'catalogs/my_catalog'
+    cat_dir.mkdir(parents=True, exist_ok=True)
+    cat_path = cat_dir / 'catalog.json'
+    shutil.copy2(test_utils.JSON_TEST_DATA_PATH / test_utils.SIMPLIFIED_NIST_CATALOG_NAME, cat_path)
+    test_utils.execute_command_and_assert(
+        'trestle author catalog-generate -n my_catalog -o md_catalog --force-overwrite', 0, monkeypatch
+    )
+
+    md_dir = tmp_trestle_dir / 'md_catalog'
+    ac2_md = md_dir / 'ac/ac-2.md'
+    stale_sentinel = md_dir / 'stale.txt'
+    stale_sentinel.write_text('stale', encoding='utf-8')
+    before = sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md'))
+    assert ac2_md.exists()
+
+    canary = tmp_path_factory.mktemp('trestle_cat_canary')
+    canary_file = canary / 'important.txt'
+    canary_file.write_text('keep', encoding='utf-8')
+    rel_canary = pathlib.Path(os.path.relpath(canary, tmp_trestle_dir)).as_posix()
+    assert (tmp_trestle_dir / rel_canary).resolve() == canary.resolve()
+
+    bad_yaml = test_utils.YAML_TEST_DATA_PATH / 'bad_simple.yaml'
+    missing_yaml = tmp_trestle_dir / 'missing_header.yaml'
+    bad_cat_dir = tmp_trestle_dir / 'catalogs/bad_catalog'
+    bad_cat_dir.mkdir(parents=True, exist_ok=True)
+    (bad_cat_dir / 'catalog.json').write_text('{corrupt json', encoding='utf-8')
+
+    for fail_cmd in (
+        'trestle author catalog-generate -n my_catalog_typo -o md_catalog --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o md_catalog -y {bad_yaml} --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o md_catalog -y {missing_yaml} --force-overwrite',
+        'trestle author catalog-generate -n bad_catalog -o md_catalog --force-overwrite',
+        'trestle author catalog-generate -n my_catalog -o catalogs --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o {rel_canary} --force-overwrite',
+        f'trestle author catalog-generate -n my_catalog -o {canary} --force-overwrite',
+    ):
+        test_utils.execute_command_and_assert(fail_cmd, 1, monkeypatch)
+        assert cat_path.exists()
+        assert canary_file.read_text(encoding='utf-8') == 'keep'
+        assert stale_sentinel.exists()
+        assert sorted(p.relative_to(tmp_trestle_dir).as_posix() for p in md_dir.rglob('*.md')) == before
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr('trestle.core.commands.author.catalog.clear_folder', Mock(side_effect=TrestleError('clear failed')))
+        with pytest.raises(TrestleError) as exc_info:
+            CatalogGenerate().generate_markdown(tmp_trestle_dir, cat_path, md_dir, {}, False, True)
+        assert str(exc_info.value) == f'Unable to overwrite contents in {md_dir} folder: clear failed'
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr(CatalogAPI, 'write_catalog_as_markdown', Mock(side_effect=TrestleError('write failed')))
+        with pytest.raises(TrestleError) as exc_info:
+            CatalogGenerate().generate_markdown(tmp_trestle_dir, cat_path, md_dir, {}, False, False)
+        assert str(exc_info.value) == f'Error generating markdown for controls in {cat_path}: write failed'
+
+    outside_cwd = tmp_path_factory.mktemp('trestle_cat_outside_cwd')
+    outside_same_name = outside_cwd / 'md_catalog'
+    outside_same_name.mkdir(parents=True, exist_ok=True)
+    cwd_file = outside_same_name / 'keep_me.md'
+    cwd_file.write_text('unrelated local file', encoding='utf-8')
+    with MonkeyPatch.context() as mp:
+        mp.chdir(outside_cwd)
+        test_utils.execute_command_and_assert(
+            f'trestle author catalog-generate -tr {tmp_trestle_dir} -n my_catalog -o md_catalog --force-overwrite',
+            0,
+            mp,
+        )
+    assert pathlib.Path.cwd().resolve() == tmp_trestle_dir.resolve()
+    assert cwd_file.exists()
+    assert not stale_sentinel.exists()
+    assert ac2_md.exists()

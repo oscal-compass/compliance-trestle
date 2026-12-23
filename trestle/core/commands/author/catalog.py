@@ -75,13 +75,6 @@ class CatalogGenerate(AuthorCommonCommand):
             # Validate output path (resolves symlinks) before anything is deleted
             PathSecurityValidator.validate_local_path(markdown_path, trestle_root)
 
-            if args.force_overwrite:
-                try:
-                    logger.info(f'Overwriting the content in {args.output} folder.')
-                    clear_folder(markdown_path)
-                except TrestleError as e:  # pragma: no cover
-                    raise TrestleError(f'Unable to overwrite contents in {args.output} folder: {e}')
-
             yaml_header: Dict[str, Any] = {}
             if args.yaml_header:
                 try:
@@ -94,7 +87,12 @@ class CatalogGenerate(AuthorCommonCommand):
             catalog_path = trestle_root / f'catalogs/{args.name}/catalog.json'
 
             return self.generate_markdown(
-                trestle_root, catalog_path, markdown_path, yaml_header, args.overwrite_header_values
+                trestle_root,
+                catalog_path,
+                markdown_path,
+                yaml_header,
+                args.overwrite_header_values,
+                args.force_overwrite,
             )
         except Exception as e:  # pragma: no cover
             return handle_generic_command_exception(e, logger, 'Error occurred when generating markdown for catalog')
@@ -106,6 +104,7 @@ class CatalogGenerate(AuthorCommonCommand):
         markdown_path: pathlib.Path,
         yaml_header: Dict[str, Any],
         overwrite_header_values: bool,
+        force_overwrite: bool = False,
     ) -> int:
         """Generate markdown for the controls in the catalog."""
         try:
@@ -120,10 +119,20 @@ class CatalogGenerate(AuthorCommonCommand):
                 set_parameters_flag=True,
             )
             catalog_api = CatalogAPI(catalog=catalog, context=context)
-            catalog_api.write_catalog_as_markdown()
-
         except TrestleNotFoundError as e:
             raise TrestleError(f'Catalog {catalog_path} not found for load: {e}')
+        except Exception as e:
+            raise TrestleError(f'Error generating markdown for controls in {catalog_path}: {e}')
+
+        if force_overwrite:
+            logger.info(f'Overwriting the content in {markdown_path} folder.')
+            try:
+                clear_folder(markdown_path)
+            except TrestleError as e:
+                raise TrestleError(f'Unable to overwrite contents in {markdown_path} folder: {e}')
+
+        try:
+            catalog_api.write_catalog_as_markdown()
         except Exception as e:
             raise TrestleError(f'Error generating markdown for controls in {catalog_path}: {e}')
 
