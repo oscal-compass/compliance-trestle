@@ -119,13 +119,20 @@ class CatalogGenerate(AuthorCommonCommand):
                 set_parameters_flag=True,
             )
             catalog_api = CatalogAPI(catalog=catalog, context=context)
-            if force_overwrite:
-                logger.info(f'Overwriting the content in {markdown_path} folder.')
-                clear_folder(markdown_path)
-            catalog_api.write_catalog_as_markdown()
-
         except TrestleNotFoundError as e:
             raise TrestleError(f'Catalog {catalog_path} not found for load: {e}')
+        except Exception as e:
+            raise TrestleError(f'Error generating markdown for controls in {catalog_path}: {e}')
+
+        if force_overwrite:
+            logger.info(f'Overwriting the content in {markdown_path} folder.')
+            try:
+                clear_folder(markdown_path)
+            except TrestleError as e:
+                raise TrestleError(f'Unable to overwrite contents in {markdown_path} folder: {e}')
+
+        try:
+            catalog_api.write_catalog_as_markdown()
         except Exception as e:
             raise TrestleError(f'Error generating markdown for controls in {catalog_path}: {e}')
 

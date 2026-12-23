@@ -165,13 +165,20 @@ class ProfileGenerate(AuthorCommonCommand):
             context.required_sections = required_sections
             context.inherited_props = inherited_props
             catalog_api = CatalogAPI(catalog=catalog, context=context)
-            if force_overwrite:
-                logger.info(f'Overwriting the content in {markdown_path}.')
-                clear_folder(markdown_path)
-            catalog_api.write_catalog_as_markdown()
-
         except TrestleNotFoundError as e:
             raise TrestleError(f'Profile {profile_path} not found, error {e}')
+        except TrestleError as e:
+            raise TrestleError(f'Error generating the catalog as markdown: {e}')
+
+        if force_overwrite:
+            logger.info(f'Overwriting the content in {markdown_path}.')
+            try:
+                clear_folder(markdown_path)
+            except TrestleError as e:
+                raise TrestleError(f'Unable to overwrite contents of {markdown_path}: {e}')
+
+        try:
+            catalog_api.write_catalog_as_markdown()
         except TrestleError as e:
             raise TrestleError(f'Error generating the catalog as markdown: {e}')
         return CmdReturnCodes.SUCCESS.value
