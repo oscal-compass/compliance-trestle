@@ -428,9 +428,9 @@ def test_profile_ohv(required_sections: Optional[str], success: bool, ohv: bool,
         if ohv:
             assert set_params[3].values[0] == 'no meetings from cli yaml'
             assert set_params[3].label == 'meetings cancelled from cli yaml'
-        # temporary skip else:
-        # temporary skip    assert set_params[3].values[0] == 'all meetings'
-        # temporary skip    assert set_params[3].label is None
+        else:
+            assert set_params[3].values[0] == 'all meetings'
+            assert set_params[3].label == 'label from profile'
 
         catalog = ProfileResolver.get_resolved_profile_catalog(tmp_trestle_dir, assembled_prof_dir / 'profile.json')
         catalog_interface = CatalogInterface(catalog)
@@ -1652,3 +1652,30 @@ def test_profile_inherit_load_leveraged_ssp_not_found(tmp_trestle_dir: pathlib.P
     """ProfileInherit._load_leveraged_ssp lines 680-681: missing SSP raises TrestleError."""
     with pytest.raises(TrestleError, match='not found'):
         ProfileInherit._load_leveraged_ssp(tmp_trestle_dir, 'nonexistent_ssp')
+
+
+@pytest.mark.parametrize('ohv', [True, False])
+def test_profile_generate_cli_yaml_header(ohv: bool, tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
+    """Test profile-generate with -y and -ohv as a CLI, checking the generated header."""
+    setup_profile_generate(tmp_trestle_dir, 'simple_test_profile2.json')
+    yaml_header_path = test_utils.YAML_TEST_DATA_PATH / 'good_simple.yaml'
+
+    prof_generate = f'trestle author profile-generate -n {prof_name} -o {md_name} -y {yaml_header_path}'
+    if ohv:
+        prof_generate += ' -ohv'
+    test_utils.execute_command_and_assert(prof_generate, 0, monkeypatch)
+
+    md_path = tmp_trestle_dir / md_name / 'ac/ac-1.md'
+    assert md_path.exists()
+    md_api = MarkdownAPI()
+    header, _ = md_api.processor.process_markdown(md_path)
+    param = header[const.SET_PARAMS_TAG]['ac-1_prm_5']
+
+    if ohv:
+        assert param[const.VALUES] == 'new values from cli yaml'
+        assert param[const.PROFILE_VALUES] == 'no meetings from cli yaml'
+        assert param['label'] == 'meetings cancelled from cli yaml'
+    else:
+        assert param[const.VALUES] == 'new values from cli yaml'
+        assert param[const.PROFILE_VALUES] == ['all meetings']
+        assert param['label'] == 'label from profile'
