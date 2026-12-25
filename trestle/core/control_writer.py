@@ -458,7 +458,11 @@ class ControlWriter:
             for part_info in part_infos:
                 part_dict, prop_list = part_info.to_dicts(part_id_map.get(control.id, {}))
                 # is this part of a statement part
-                if part_info.smt_part and part_info.prose and part_info.smt_part in control_part_id_map:
+                if (
+                    part_info.smt_part
+                    and (part_info.prose or part_info.parts)
+                    and part_info.smt_part in control_part_id_map
+                ):
                     # avoid outputting ## Part again if in same part
                     if not part_info.smt_part == in_part:
                         in_part = part_info.smt_part
