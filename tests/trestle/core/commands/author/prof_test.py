@@ -1652,3 +1652,35 @@ def test_profile_inherit_load_leveraged_ssp_not_found(tmp_trestle_dir: pathlib.P
     """ProfileInherit._load_leveraged_ssp lines 680-681: missing SSP raises TrestleError."""
     with pytest.raises(TrestleError, match='not found'):
         ProfileInherit._load_leveraged_ssp(tmp_trestle_dir, 'nonexistent_ssp')
+
+
+def test_profile_generate_keeps_by_id_subpart_heading(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
+    """Generate writes a Part heading for a by-id add whose part has only subparts."""
+    cat_name = 'simplified_nist_catalog'
+    test_utils.load_from_json(tmp_trestle_dir, cat_name, cat_name, cat.Catalog)
+    test_utils.load_from_json(tmp_trestle_dir, 'profile_with_alter_subparts', prof_name, prof.Profile)
+
+    prof_generate = f'trestle author profile-generate -n {prof_name} -o {md_name}'
+    test_utils.execute_command_and_assert(prof_generate, 0, monkeypatch)
+
+    md_path = tmp_trestle_dir / md_name / 'ac' / 'ac-1.md'
+    assert md_path.exists()
+    with open(md_path) as md_file:
+        contents = md_file.read()
+    tree = DocsMarkdownNode.build_tree_from_markdown(contents.split('\n'))
+    assert tree
+    assert tree.get_node_for_key('## Part a.')
+    assert not tree.get_node_for_key('## Control above_the_line_guidance')
+
+    prof_assemble = f'trestle author profile-assemble -n {prof_name} -m {md_name} -o {assembled_prof_name}'
+    test_utils.execute_command_and_assert(prof_assemble, 0, monkeypatch)
+
+    profile, prof_path = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, assembled_prof_name, prof.Profile, FileContentType.JSON
+    )
+    assert 'ac-1_smt.a' in [add.by_id for add in profile.modify.alters[0].adds]
+
+    catalog = ProfileResolver.get_resolved_profile_catalog(tmp_trestle_dir, prof_path)
+    item_a = catalog.groups[0].controls[0].parts[0].parts[0]
+    assert item_a.id == 'ac-1_smt.a'
+    assert 'ac-1_smt.a.above_the_line_guidance' in [part.id for part in item_a.parts]
