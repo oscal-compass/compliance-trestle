@@ -42,7 +42,7 @@ from trestle.core.control_reader import ControlReader
 from trestle.core.markdown.markdown_api import MarkdownAPI
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 prof_name = 'comp_prof'
@@ -1091,6 +1091,72 @@ def test_ssp_filter_control_origination(tmp_trestle_dir: pathlib.Path) -> None:
     )
     ssp_filter = SSPFilter()
     assert ssp_filter._run(args) == 1
+
+
+def test_ssp_filter_no_matching_controls(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test ssp filter returns error with warning when no controls match."""
+    test_utils.load_from_json(tmp_trestle_dir, 'simplified_nist_catalog', 'nist_cat', cat.Catalog)
+    test_utils.load_from_json(tmp_trestle_dir, 'simple_test_profile', 'simple_test_profile', prof.Profile)
+    test_utils.load_from_json(tmp_trestle_dir, 'leveraged_ssp', 'leveraged_ssp', ossp.SystemSecurityPlan)
+
+    filtered_name = 'filtered_ssp'
+    match_args = argparse.Namespace(
+        trestle_root=tmp_trestle_dir,
+        name='leveraged_ssp',
+        profile=None,
+        output=filtered_name,
+        verbose=0,
+        regenerate=False,
+        version=None,
+        components=None,
+        implementation_status='planned',
+        control_origination=None,
+    )
+    assert SSPFilter()._run(match_args) == 0
+
+    filtered_path = ModelUtils.get_model_path_for_name_and_class(
+        tmp_trestle_dir, filtered_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    assert filtered_path.exists()
+    good_bytes = filtered_path.read_bytes()
+
+    no_match_is_args = argparse.Namespace(
+        trestle_root=tmp_trestle_dir,
+        name='leveraged_ssp',
+        profile=None,
+        output=filtered_name,
+        verbose=0,
+        regenerate=False,
+        version=None,
+        components=None,
+        implementation_status='alternative',
+        control_origination=None,
+    )
+    with patch('trestle.core.commands.author.ssp.logger.warning') as mock_warning:
+        assert SSPFilter()._run(no_match_is_args) == 1
+        mock_warning.assert_called_once_with(
+            'No controls matched the specified implementation status: alternative. The filtered ssp was not written out.'
+        )
+
+    no_match_co_args = argparse.Namespace(
+        trestle_root=tmp_trestle_dir,
+        name='leveraged_ssp',
+        profile=None,
+        output=filtered_name,
+        verbose=0,
+        regenerate=False,
+        version=None,
+        components=None,
+        implementation_status=None,
+        control_origination='inherited',
+    )
+    with patch('trestle.core.commands.author.ssp.logger.warning') as mock_warning:
+        assert SSPFilter()._run(no_match_co_args) == 1
+        mock_warning.assert_called_once_with(
+            'No controls matched the specified control origination: inherited. The filtered ssp was not written out.'
+        )
+
+    assert filtered_path.read_bytes() == good_bytes
 
 
 def test_ssp_bad_control_id(tmp_trestle_dir: pathlib.Path) -> None:
