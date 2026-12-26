@@ -60,6 +60,8 @@ ITEM_EXCLUDE_MAP = {
     'Part': PART_EXCLUDE,
     'Property': PROPERTY_EXCLUDE,
     'Parameter': PARAMETER_EXCLUDE,
+    'Parameter1': PARAMETER_EXCLUDE,
+    'Parameter2': PARAMETER_EXCLUDE,
     'Control': CONTROL_EXCLUDE,
     'Catalog': CATALOG_EXCLUDE,
 }
@@ -128,6 +130,9 @@ class Merge(Pipeline.Filter):
             return
         item_type = type(src).__name__
         if attr in ITEM_EXCLUDE_MAP.get(item_type, []):
+            return
+        if not hasattr(dest, attr):
+            logger.debug(f'Skipping attribute "{attr}" from {item_type} not present on {type(dest).__name__}.')
             return
         dest_attr = getattr(dest, attr, None)
         if dest_attr and isinstance(dest_attr, list):
