@@ -18,7 +18,7 @@ import configparser
 import csv
 import os
 import pathlib
-from typing import List
+from typing import Dict, List
 from unittest import mock
 
 from _pytest.monkeypatch import MonkeyPatch
@@ -1625,3 +1625,78 @@ def test_execute_merge_preserves_ir_rule_id_when_title_ne_description(tmp_path: 
     ir = cd.components[0].control_implementations[0].implemented_requirements[0]
     assert ir.props[0].name == 'Rule_Id'
     assert ir.props[0].value == 'rule_one'
+
+
+def _execute_rows(section: configparser.SectionProxy, rows: List[List[str]]) -> Dict[str, List[str]]:
+    """Execute task for rows, get param values, and make the output the existing component-definition for next time."""
+    with mock.patch('trestle.tasks.csv_to_oscal_cd.csv.reader') as mock_csv_reader:
+        mock_csv_reader.return_value = [list(row) for row in rows]
+        tgt = csv_to_oscal_cd.CsvToOscalComponentDefinition(section)
+        assert tgt.execute() == TaskOutcome.SUCCESS
+    fp = pathlib.Path(section['output-dir']) / 'component-definition.json'
+    section['component-definition'] = str(fp)
+    cd = ComponentDefinition.oscal_read(fp)
+    set_parameters = cd.components[0].control_implementations[0].set_parameters
+    return {set_parameter.param_id: set_parameter.values for set_parameter in set_parameters}
+
+
+@set_cwd_unsafe(root_dir)
+def test_execute_update_same_csv_keeps_param_list_values(tmp_path: pathlib.Path) -> None:
+    """Test execute twice with the same csv keeps param list values separate."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    rows = _get_rows('tests/data/csv/bp.sample.v3.csv')
+    first = _execute_rows(section, rows)
+    assert first['api_keys_rotated_days'] == ['x', 'y', 'z']
+    assert _execute_rows(section, rows) == first
+
+
+@set_cwd_unsafe(root_dir)
+def test_execute_update_change_param_list_values(tmp_path: pathlib.Path) -> None:
+    """Test execute update with changed param list values."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    rows = _get_rows('tests/data/csv/bp.sample.v3.csv')
+    _execute_rows(section, rows)
+    row = next(row for row in rows if row[13] == 'api_keys_rotated_days')
+    row[15] = 'x, w'
+    assert _execute_rows(section, rows)['api_keys_rotated_days'] == ['x', 'w']
+    # empty entries are ignored
+    row[15] = 'x, v,'
+    assert _execute_rows(section, rows)['api_keys_rotated_days'] == ['x', 'v']
+
+
+@set_cwd_unsafe(root_dir)
+def test_execute_update_add_param_list_values(tmp_path: pathlib.Path) -> None:
+    """Test execute update with added param, shared by two rules, having list values."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    section['component-definition'] = 'tests/data/csv/component-definitions/bp/component-definition.json'
+    rows = _get_rows('tests/data/csv/bp.sample.v2.csv')
+    rows_without_param = [row for row in rows[2:] if row[13] == '']
+    assert len(rows_without_param) >= 2
+    for row in rows_without_param[:2]:
+        row[13] = 'add-parameter-id'
+        row[14] = 'add-parameter-description'
+        row[15] = 'a, b'
+    assert _execute_rows(section, rows)['add-parameter-id'] == ['a', 'b']
+    # same csv again
+    assert _execute_rows(section, rows)['add-parameter-id'] == ['a', 'b']
+
+
+@pytest.mark.parametrize('shared', [False, True])
+@set_cwd_unsafe(root_dir)
+def test_execute_update_repairs_unseparated_param_list_values(tmp_path: pathlib.Path, shared: bool) -> None:
+    """Test execute update separates list values that the existing component-definition holds as one value."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    rows = _get_rows('tests/data/csv/bp.sample.v3.csv')
+    row = next(row for row in rows if row[13] == 'api_keys_rotated_days')
+    if shared:
+        other = next(row for row in rows[2:] if row[13] == '')
+        other[13:17] = row[13:17]
+    _execute_rows(section, rows)
+    # existing component-definition with unseparated values
+    fp = pathlib.Path(section['component-definition'])
+    cd = ComponentDefinition.oscal_read(fp)
+    for set_parameter in cd.components[0].control_implementations[0].set_parameters:
+        if set_parameter.param_id == 'api_keys_rotated_days':
+            set_parameter.values = [row[15]]
+    cd.oscal_write(fp)
+    assert _execute_rows(section, rows)['api_keys_rotated_days'] == ['x', 'y', 'z']

@@ -705,6 +705,13 @@ class CsvToOscalComponentDefinition(TaskBase):
             rval.append(value)
         return rval
 
+    def _get_set_parameter_values(self, rule_key: tuple, param_id: str) -> List[str]:
+        """Get set-parameter values from csv, one entry for each comma separated value."""
+        value = self._csv_mgr.get_default_value_by_id(rule_key, param_id)
+        values = [v for v in self._str_to_list(value or '') if v]
+        # nothing to separate, keep value as is
+        return values or [value]
+
     def _create_set_parameters(self, rule_key: tuple) -> List[SetParameter]:
         """Create set parameters."""
         set_parameters = []
@@ -834,7 +841,12 @@ class CsvToOscalComponentDefinition(TaskBase):
             # add
             set_params_list = as_list(control_implementation.set_parameters)
             rule_key = synthesize_rule_key(component_title, component_type, rule_id, None, None)
-            values = [self._csv_mgr.get_default_value_by_id(rule_key, param_id)]
+            values = self._get_set_parameter_values(rule_key, param_id)
+            # an existing component-definition may hold the list as one unseparated value
+            unseparated = [self._csv_mgr.get_default_value_by_id(rule_key, param_id)]
+            for existing in set_params_list:
+                if existing.param_id == param_id and existing.values == unseparated:
+                    existing.values = values
             set_parameter = SetParameter(param_id=param_id, values=values)
             _OscalHelper.add_set_parameter(set_params_list, set_parameter)
             control_implementation.set_parameters = set_params_list
@@ -858,7 +870,7 @@ class CsvToOscalComponentDefinition(TaskBase):
                     if set_parameter.param_id != param_id:
                         continue
                     rule_key = synthesize_rule_key(component_title, component_type, rule_id, None, None)
-                    values = [self._csv_mgr.get_default_value_by_id(rule_key, param_id)]
+                    values = self._get_set_parameter_values(rule_key, param_id)
                     replacement = SetParameter(param_id=param_id, values=values)
                     if set_parameter.values == replacement.values:
                         continue
