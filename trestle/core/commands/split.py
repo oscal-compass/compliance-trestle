@@ -18,7 +18,7 @@
 import argparse
 import logging
 import pathlib
-from typing import Dict, List, Tuple, cast
+from typing import Dict, List, Set, Tuple, cast
 
 import trestle.common.log as log
 from trestle.common import const, file_utils, trash
@@ -43,10 +43,10 @@ class AliasTracker(TrestleBaseModel):
     """Convenience class to track writing out of models."""
 
     # This tracks the parts that need to be split from each element
-    # and makes sure it is written out once
+    # and makes sure each of its files is written out once
 
     aliases: List[str]
-    written: bool = False
+    written: Set[pathlib.Path] = set()
 
     def add_alias(self, alias: str) -> None:
         """Add alias."""
@@ -57,13 +57,13 @@ class AliasTracker(TrestleBaseModel):
         """Get the list of aliases."""
         return self.aliases
 
-    def needs_writing(self) -> bool:
-        """Need to write the model."""
-        return not self.written
+    def needs_writing(self, file_path: pathlib.Path) -> bool:
+        """Need to write the model to this file."""
+        return file_path not in self.written
 
-    def mark_written(self) -> None:
-        """Mark this model as written."""
-        self.written = True
+    def mark_written(self, file_path: pathlib.Path) -> None:
+        """Mark this file of the model as written."""
+        self.written.add(file_path)
 
 
 class SplitCmd(CommandPlusDocs):
@@ -177,12 +177,17 @@ class SplitCmd(CommandPlusDocs):
             if cmd_utils.split_is_too_fine(element_path, model):
                 raise TrestleError('Cannot split the model to the level of uuids, strings, etc.')
 
+            # splitting part of an element also splits off the element itself, so each path is needed only once,
+            # and not at all if another path goes on from it
+            paths = list(dict.fromkeys(element_path.split(',')))
+            paths = [path for path in paths if not any(other.startswith(f'{path}.') for other in paths)]
+
             # use the model itself to resolve any wildcards and create list of element paths
             logger.debug(f'split calling parse_element_args on {element_path}')
             # use contextual mode to parse
 
             element_paths: List[ElementPath] = cmd_utils.parse_element_args(
-                model, element_path.split(','), base_dir.relative_to(trestle_root)
+                model, paths, base_dir.relative_to(trestle_root)
             )
 
             # analyze the split tree and determine which aliases should be stripped from each file
@@ -233,7 +238,6 @@ class SplitCmd(CommandPlusDocs):
         strip_root: bool,
         root_file_name: str,
         aliases_to_strip: Dict[str, AliasTracker],
-        last_one: bool = True,
     ) -> int:
         """Recursively split the model at the provided chain of element paths.
 
@@ -254,7 +258,6 @@ class SplitCmd(CommandPlusDocs):
             strip_root: Whether to strip elements from the root object
             root_file_name: Filename of root file that gets split into a list of items
             aliases_to_strip: AliasTracker previously loaded with aliases that need to be split from each element
-            last_one: bool indicating last item in array has been split and stripped model can now be written
 
         Returns:
             int representing the index where the chain of the path ends.
@@ -304,6 +307,9 @@ class SplitCmd(CommandPlusDocs):
 
         sub_models = element.get_at(element_path, False)  # we call sub_models as in plural, but it can be just one
 
+        # if another element path splits this same element further, then its stripped version gets written there
+        is_split_further = bool(aliases_to_strip) and element_path.get_full() in aliases_to_strip
+
         # assume cur_path_index is the end of the chain
         # value of this variable may change during recursive split of the sub-models below
         path_chain_end = cur_path_index
@@ -347,7 +353,7 @@ class SplitCmd(CommandPlusDocs):
                     sub_model_items[prefix] = sub_model_item
 
             # process list sub model items
-            for count, (key, sub_model_item) in enumerate(sub_model_items.items(), start=1):
+            for key, sub_model_item in sub_model_items.items():
                 # recursively split the sub-model if there are more element paths to traverse
                 # e.g. split component.control-implementations.*
                 require_recursive_split = (
@@ -360,7 +366,6 @@ class SplitCmd(CommandPlusDocs):
                     sub_root_file_name = cmd_utils.to_model_file_name(sub_model_item, key, content_type)
                     sub_model_plan = Plan()
 
-                    last_one = count == len(sub_model_items)
                     path_chain_end = cls.split_model_at_path_chain(
                         sub_model_item,
                         element_paths,
@@ -371,7 +376,6 @@ class SplitCmd(CommandPlusDocs):
                         True,
                         sub_root_file_name,
                         aliases_to_strip,
-                        last_one,
                     )
                     sub_model_actions = sub_model_plan.get_actions()
                 else:
@@ -383,7 +387,7 @@ class SplitCmd(CommandPlusDocs):
         else:
             # the chain of path ends at the current index.
             # so no recursive call. Let's just write the sub model to the file and get out
-            if sub_models is not None:
+            if sub_models is not None and not is_split_further:
                 sub_model_file = base_dir / element_path.to_file_path(content_type, root_dir=root_dir)
                 split_plan.add_action(CreatePathAction(sub_model_file))
                 split_plan.add_action(
@@ -396,20 +400,13 @@ class SplitCmd(CommandPlusDocs):
 
         # Strip the root model and add a WriteAction for the updated model object in the plan
         if strip_root:
-            full_path = element_path.get_full()
-            path = '.'.join(full_path.split('.')[:-1])
+            path, _ = cls._get_parent_and_alias(element_path)
             aliases = [element_path.get_element_name()]
-            need_to_write = True
-            use_alias_dict = aliases_to_strip is not None and path in aliases_to_strip
-            if use_alias_dict:
-                aliases = aliases_to_strip[path].get_aliases()
-                need_to_write = aliases_to_strip[path].needs_writing()
+            tracker = aliases_to_strip.get(path) if aliases_to_strip else None
+            if tracker:
+                aliases = tracker.get_aliases()
 
             stripped_model = model_obj.stripped_instance(stripped_fields_aliases=aliases)
-            # can mark it written even if it doesn't need writing since it is empty
-            # but if an array only mark it written if it's the last one
-            if last_one and use_alias_dict:
-                aliases_to_strip[path].mark_written()
             # If it's an empty model after stripping the fields, don't create path and don't write
             # Access model_fields from class to avoid deprecation warning in Pydantic v2.11+
             model_fields = model_obj.__class__.model_fields
@@ -417,12 +414,15 @@ class SplitCmd(CommandPlusDocs):
             if set(field_list) == set(stripped_field_alias):
                 return path_chain_end
 
-            if need_to_write:
-                if root_file_name != '':
-                    root_file = base_dir / root_file_name
-                else:
-                    root_file = base_dir / element_path.to_root_path(content_type)
+            if root_file_name != '':
+                root_file = base_dir / root_file_name
+            else:
+                root_file = base_dir / element_path.to_root_path(content_type)
 
+            # other element paths may strip the same model, but it must be written only once
+            if tracker is None or tracker.needs_writing(root_file):
+                if tracker:
+                    tracker.mark_written(root_file)
                 split_plan.add_action(CreatePathAction(root_file))
                 split_plan.add_action(
                     WriteFileAction(root_file, Element(stripped_model, element_path.get_first()), content_type)
@@ -496,6 +496,15 @@ class SplitCmd(CommandPlusDocs):
 
         return split_plan
 
+    @staticmethod
+    def _get_parent_and_alias(element_path: ElementPath) -> Tuple[str, str]:
+        """Get full path of the model that the element is split from, and the alias of the element in it."""
+        path_parts = element_path.get_full().split('.')
+        # items of a list are split from the model that has the list
+        if path_parts[-1] == ElementPath.WILDCARD:
+            path_parts = path_parts[:-1]
+        return '.'.join(path_parts[:-1]), path_parts[-1]
+
     @classmethod
     def find_aliases_to_strip(cls, element_paths: List[ElementPath]) -> Dict[str, AliasTracker]:
         """Find list of aliases that need to be stripped as each element written out."""
@@ -504,11 +513,9 @@ class SplitCmd(CommandPlusDocs):
         # write the stripped model only once
         tracker_map: Dict[str, AliasTracker] = {}
         for element_path in element_paths:
-            path = element_path.get_full()
-            path_parts = path.split('.')
-            alias = path_parts[-1]
-            if len(path_parts) > 2 and alias != '*':
-                root_path = '.'.join(path_parts[:-1])
+            root_path, alias = cls._get_parent_and_alias(element_path)
+            # the root model itself is stripped in split_model
+            if ElementPath.PATH_SEPARATOR in root_path and alias != ElementPath.WILDCARD:
                 if root_path in tracker_map:
                     tracker_map[root_path].add_alias(alias)
                 else:
