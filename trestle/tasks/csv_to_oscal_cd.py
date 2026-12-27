@@ -26,7 +26,7 @@ import uuid
 from math import log10
 from typing import Generator, Iterator, List, Optional, Union
 
-from trestle.common.list_utils import as_list
+from trestle.common.list_utils import as_list, none_if_empty
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.profile_resolver import ProfileResolver
 from trestle.oscal import OSCAL_VERSION
@@ -828,9 +828,8 @@ class CsvToOscalComponentDefinition(TaskBase):
             description = tokens[4]
             param_id = tokens[5]
             # ctl impl
-            control_implementation = self._cd_mgr.find_control_implementation(
-                component_title, component_type, source, description
-            )
+            component = self._cd_mgr.find_component(component_title, component_type)
+            control_implementation = self._get_control_implementation(component, source, description)
             # add
             set_params_list = as_list(control_implementation.set_parameters)
             rule_key = synthesize_rule_key(component_title, component_type, rule_id, None, None)
@@ -882,18 +881,16 @@ class CsvToOscalComponentDefinition(TaskBase):
         self, implemented_requirement: ImplementedRequirement, rule_id: str, smt_id: str
     ) -> Optional[ImplementedRequirement]:
         """Process the target implemented requirement by removing the rule."""
-        implemented_requirement.statements = _OscalHelper.remove_rule_statement(
-            implemented_requirement.statements, rule_id, smt_id
-        )
-        # Get new props list after removing rule (handle None case)
-        new_props = (
-            _OscalHelper.remove_rule(implemented_requirement.props, rule_id) if implemented_requirement.props else []
-        )
+        if smt_id == implemented_requirement.control_id:
+            implemented_requirement.props = none_if_empty(
+                _OscalHelper.remove_rule(implemented_requirement.props, rule_id)
+            )
+        else:
+            implemented_requirement.statements = none_if_empty(
+                _OscalHelper.remove_rule_statement(implemented_requirement.statements, rule_id, smt_id)
+            )
         # Only keep this requirement if it has props or statements
-        if new_props or implemented_requirement.statements:
-            # Only assign if new_props is not empty (Pydantic v2 requires min_length=1)
-            if new_props:
-                implemented_requirement.props = new_props
+        if implemented_requirement.props or implemented_requirement.statements:
             return implemented_requirement
         return None
 
@@ -912,25 +909,6 @@ class CsvToOscalComponentDefinition(TaskBase):
             else:
                 new_implemented_requirements.append(implemented_requirement)
         return new_implemented_requirements
-
-    def _remove_empty_control_implementation(
-        self, component_title: str, component_type: str, source: str, description: str
-    ) -> None:
-        """Remove control implementation from component if it's empty."""
-        component = self._cd_mgr.get_component(component_title, component_type, None)
-        if not component.control_implementations:
-            return
-
-        new_control_implementations = [
-            ci
-            for ci in component.control_implementations
-            if not (ci.source == source and ci.description == description)
-        ]
-        # Only assign if list is not empty (Pydantic v2 requires min_length=1)
-        if new_control_implementations:
-            component.control_implementations = new_control_implementations
-        else:
-            component.control_implementations = None
 
     def control_mappings_del(self, del_control_mappings: List[str]) -> None:
         """Control mappings delete."""
@@ -951,16 +929,12 @@ class CsvToOscalComponentDefinition(TaskBase):
                 control_implementation, control_id, rule_id, smt_id
             )
 
-            # Update the list - it must have at least 1 item per OSCAL schema
-            if new_implemented_requirements:
-                control_implementation.implemented_requirements = new_implemented_requirements
-            else:
-                # If no implemented requirements left, remove the control_implementation from component
-                self._remove_empty_control_implementation(component_title, component_type, source, description)
+            # Update in place, since the list may be empty until control mappings are added
+            control_implementation.implemented_requirements[:] = new_implemented_requirements
 
     def control_mappings_add(self, add_control_mappings: List[str]) -> None:
         """Control mappings add."""
-        for tokens in self._control_mappings_generator(add_control_mappings):
+        for tokens in add_control_mappings:
             component_title = tokens[0]
             component_type = tokens[1]
             rule_id = tokens[2]
@@ -969,9 +943,8 @@ class CsvToOscalComponentDefinition(TaskBase):
             smt_id = tokens[5]
             # ctl-id
             control_id = derive_control_id(smt_id)
-            control_implementation = self._cd_mgr.find_control_implementation(
-                component_title, component_type, source, description
-            )
+            component = self._cd_mgr.find_component(component_title, component_type)
+            control_implementation = self._get_control_implementation(component, source, description)
             implemented_requirement = self._get_implemented_requirement(control_implementation, control_id)
             # namespace
             rule_key = synthesize_rule_key(tokens[0], tokens[1], tokens[2], None, None)
@@ -1274,6 +1247,10 @@ class _CdMgr:
         # Build new components list to avoid Pydantic v2 validation on empty list
         new_components = []
         for component in components:
+            # Remove control implementations with no implemented requirements
+            component.control_implementations = none_if_empty(
+                [ci for ci in as_list(component.control_implementations) if ci.implemented_requirements]
+            )
             # Check if component has no props (None or empty list)
             has_no_props = component.props is None or len(component.props) == 0
             # Check if component has no control_implementations (None or empty list)

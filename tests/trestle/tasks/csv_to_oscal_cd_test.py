@@ -1625,3 +1625,65 @@ def test_execute_merge_preserves_ir_rule_id_when_title_ne_description(tmp_path: 
     ir = cd.components[0].control_implementations[0].implemented_requirements[0]
     assert ir.props[0].name == 'Rule_Id'
     assert ir.props[0].value == 'rule_one'
+
+
+@pytest.mark.parametrize(
+    'previous, revised',
+    [
+        ('ac-1', 'ac-2'),
+        ('ac-1', 'ac-1_smt.a'),
+        ('ac-1_smt.a', 'ac-1'),
+        ('ac-1 ac-1_smt.a', 'ac-1'),
+        ('ac-1 ac-1_smt.a', 'ac-1_smt.a'),
+    ],
+)
+@set_cwd_unsafe(root_dir)
+def test_execute_change_control_id(tmp_path: pathlib.Path, previous: str, revised: str) -> None:
+    """Merge replaces all control mappings of a rule and keeps its control implementation."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    fp = tmp_path / 'component-definition.json'
+    rows = _get_rows('tests/data/csv/title-ne-desc.csv')
+    uuids = []
+    for control_id_list in [previous, revised]:
+        rows[2][7] = control_id_list
+        with mock.patch('trestle.tasks.csv_to_oscal_cd.csv.reader') as mock_csv_reader:
+            mock_csv_reader.return_value = [list(row) for row in rows]
+            tgt = csv_to_oscal_cd.CsvToOscalComponentDefinition(section)
+            assert tgt.execute() == TaskOutcome.SUCCESS
+        cd = ComponentDefinition.oscal_read(fp)
+        control_implementations = cd.components[0].control_implementations
+        assert len(control_implementations) == 1
+        uuids.append(control_implementations[0].uuid)
+        mappings = []
+        for ir in control_implementations[0].implemented_requirements:
+            mappings += [ir.control_id for prop in ir.props or [] if prop.value == 'rule_one']
+            mappings += [smt.statement_id for smt in ir.statements or [] if smt.props[0].value == 'rule_one']
+        assert mappings == control_id_list.split()
+        section['component-definition'] = str(fp)
+    assert uuids[0] == uuids[1]
+
+
+@set_cwd_unsafe(root_dir)
+def test_execute_change_profile_source(tmp_path: pathlib.Path) -> None:
+    """Merge moves control mappings and set-parameters to the new profile."""
+    _, section = _get_config_section_init(tmp_path, 'test-csv-to-oscal-cd-bp.config')
+    section['component-definition'] = 'tests/data/csv/component-definitions/bp/component-definition.json'
+    previous_cd = ComponentDefinition.oscal_read(pathlib.Path(section['component-definition']))
+    previous = previous_cd.components[0].control_implementations[0]
+    # change profile source
+    rows = _get_rows('tests/data/csv/bp.sample.v2.csv')
+    for row in rows[2:]:
+        row[7] = 'trestle://profiles/new/profile.json'
+    with mock.patch('trestle.tasks.csv_to_oscal_cd.csv.reader') as mock_csv_reader:
+        mock_csv_reader.return_value = rows
+        tgt = csv_to_oscal_cd.CsvToOscalComponentDefinition(section)
+        retval = tgt.execute()
+        assert retval == TaskOutcome.SUCCESS
+    # read component-definition
+    cd = ComponentDefinition.oscal_read(tmp_path / 'component-definition.json')
+    control_implementations = cd.components[0].control_implementations
+    assert [ci.source for ci in control_implementations] == ['trestle://profiles/new/profile.json']
+    control_ids = {ir.control_id for ir in control_implementations[0].implemented_requirements}
+    assert control_ids == {ir.control_id for ir in previous.implemented_requirements}
+    param_ids = {sp.param_id for sp in control_implementations[0].set_parameters}
+    assert param_ids == {sp.param_id for sp in previous.set_parameters}
