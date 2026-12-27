@@ -23,9 +23,9 @@ import trestle.core.generic_oscal as generic
 import trestle.oscal.catalog as cat
 import trestle.oscal.common as com
 import trestle.oscal.component as comp
-from trestle.common.common_types import TypeWithSetParams
 from trestle.common.err import TrestleError
 from trestle.common.list_utils import as_list, none_if_empty
+from trestle.common.str_utils import as_string
 from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.control_context import ControlContext
 from trestle.core.control_interface import CompDict, ComponentImpInfo, ControlInterface
@@ -57,7 +57,7 @@ class CatalogReader:
         write_mode: bool,
     ) -> Tuple[List[prof.Alter], Dict[str, Any], Dict[str, str]]:
         """Read all markdown controls and return list of alters plus control param dict and param sort map."""
-        alters_map: Dict[str, prof.Alter] = {}
+        alters_map: Dict[str, List[prof.Alter]] = {}
         final_param_dict: Dict[str, Any] = {}
         param_sort_map: Dict[str, str] = {}
         for group_path in CatalogInterface._get_group_ids_and_dirs(md_path).values():
@@ -103,6 +103,9 @@ class CatalogReader:
 
         This will overwrite the existing groups and controls in the catalog.
         """
+        catalog = self._catalog_interface._catalog
+        if catalog is None:
+            raise TrestleError('Internal error: the catalog interface has no catalog to read the markdown into.')
         id_map = CatalogInterface._get_group_ids_and_dirs(md_path)
         groups: List[cat.Group1 | cat.Group2] = []
         # read each group dir
@@ -125,7 +128,9 @@ class CatalogReader:
                     else:
                         group_title = control_group_title
                 control_list_raw.append(control)
-            control_list = sorted(control_list_raw, key=lambda control: ControlInterface.get_sort_id(control))
+            control_list = sorted(
+                control_list_raw, key=lambda control: as_string(ControlInterface.get_sort_id(control))
+            )
             if group_id:
                 if not group_title:
                     logger.warning(
@@ -138,11 +143,11 @@ class CatalogReader:
                 groups.append(new_group)
             else:
                 # if the list of controls has no group id it also has no title and is just the controls of the catalog
-                self._catalog_interface._catalog.controls = none_if_empty(control_list)
-        self._catalog_interface._catalog.groups = none_if_empty(groups)
+                catalog.controls = none_if_empty(control_list)
+        catalog.groups = none_if_empty(groups)
         self._catalog_interface._create_control_dict()
-        self._catalog_interface._catalog.params = none_if_empty(self._catalog_interface._catalog.params)
-        return self._catalog_interface._catalog
+        catalog.params = none_if_empty(catalog.params)
+        return catalog
 
     @staticmethod
     def read_catalog_imp_reqs(md_path: pathlib.Path, context: ControlContext) -> List[comp.ImplementedRequirement]:
@@ -259,8 +264,8 @@ class CatalogReader:
     def _read_comp_info_from_md(
         control_file_path: pathlib.Path, context: ControlContext
     ) -> Tuple[Dict[str, Any], CompDict]:
-        md_header = {}
-        comp_dict = {}
+        md_header: Dict[str, Any] = {}
+        comp_dict: CompDict = {}
         if control_file_path.exists():
             md_header, comp_dict = ControlReader.read_control_info_from_md(control_file_path, context)
         return md_header, comp_dict
@@ -296,7 +301,7 @@ class CatalogReader:
 
     @staticmethod
     def _insert_set_param_into_by_comps(
-        item: Union[ossp.ImplementedRequirement, ossp.ByComponent],
+        item: Union[ossp.ImplementedRequirement, ossp.Statement],
         rule_id: str,
         param_name: str,
         param_values: List[str],
@@ -323,11 +328,11 @@ class CatalogReader:
     @staticmethod
     def _insert_param_dict_in_imp_req(
         imp_req: ossp.ImplementedRequirement,
-        param_dict: Dict[str, str],
+        param_dict: Dict[str, Any],
         comp_name: str,
-        md_header: Dict[str, Dict[str, str]],
+        md_header: Dict[str, Any],
         comp_uuid: str,
-    ):
+    ) -> None:
         """Insert the param in the by_comps that are supported by the rule."""
         # given param name find rule_id in comp name header entry
         # then find all statements with by_comp that have that rule id in props
@@ -345,7 +350,7 @@ class CatalogReader:
                     )
 
     @staticmethod
-    def _add_set_params_to_item(param_dict: Dict[str, str], item: TypeWithSetParams, param_id: str) -> None:
+    def _add_set_params_to_item(param_dict: Dict[str, Any], item: ossp.ImplementedRequirement, param_id: str) -> None:
         value_list = param_dict[const.SSP_VALUES]
         param_values = value_list
         new_sp_list = []
@@ -390,7 +395,7 @@ class CatalogReader:
         control_id: str,
         comp_dict: Dict[str, generic.GenericComponent],
         part_label_to_id_map: Dict[str, Dict[str, str]],
-        md_header: Dict[str, Dict[str, str]],
+        md_header: Dict[str, Any],
     ) -> None:
         """Update the ssp with info from the header of an ssp control markdown file."""
         # rules param vals go in bycomps of imp_req
