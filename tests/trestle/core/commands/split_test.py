@@ -567,6 +567,19 @@ def test_split_tutorial_workflow(
         'catalog.metadata.roles.*',
         'catalog.*',
         'catalog.metadata.*',
+        # elements of the same model, with at least one list split into its items
+        'catalog.metadata.roles.*,catalog.metadata.parties.*',
+        'catalog.metadata.roles,catalog.metadata.parties.*',
+        'catalog.groups.*.controls.*.params,catalog.groups.*.controls.*.parts',
+        # one element of each control, in more than one group
+        'catalog.groups.*.controls.*.parts',
+        # a model and also part of it
+        'catalog.metadata,catalog.metadata.roles',
+        'catalog.groups.*.controls.*,catalog.groups.*',
+        'catalog.*,catalog.metadata.roles',
+        'catalog.metadata.roles,catalog.metadata.roles.*',
+        # the same path twice
+        'catalog.metadata.roles,catalog.metadata.roles',
     ],
 )
 def test_split_catalog_star(
