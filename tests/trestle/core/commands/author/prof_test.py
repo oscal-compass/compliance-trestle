@@ -19,20 +19,17 @@ import shutil
 import sys
 from typing import Dict, Optional, Tuple
 
-from _pytest.monkeypatch import MonkeyPatch
-
 import pytest
-
+from _pytest.monkeypatch import MonkeyPatch
 from pydantic import AnyUrl
 from ruamel.yaml import YAML
-
-from tests import test_utils
 
 import trestle.common.const as const
 import trestle.core.generators as gens
 import trestle.oscal.catalog as cat
 import trestle.oscal.common as com
 import trestle.oscal.profile as prof
+from tests import test_utils
 from trestle.cli import Trestle
 from trestle.common import file_utils
 from trestle.common.err import TrestleError
@@ -1583,8 +1580,8 @@ def test_profile_assemble_replace_modify_set_params_with_select(tmp_trestle_dir:
 
 def test_profile_inherit_is_inherited_no_export() -> None:
     """ProfileInherit._is_inherited line 619: comp with no export returns False."""
-    from trestle.core.generators import generate_sample_model
     import trestle.oscal.ssp as ssp_mod
+    from trestle.core.generators import generate_sample_model
 
     by_comp = generate_sample_model(ssp_mod.ByComponent)
     by_comp.export = None
@@ -1593,8 +1590,8 @@ def test_profile_inherit_is_inherited_no_export() -> None:
 
 def test_profile_inherit_is_inherited_has_responsibilities() -> None:
     """ProfileInherit._is_inherited line 622: comp with export.responsibilities returns False."""
-    from trestle.core.generators import generate_sample_model
     import trestle.oscal.ssp as ssp_mod
+    from trestle.core.generators import generate_sample_model
 
     by_comp = generate_sample_model(ssp_mod.ByComponent)
     by_comp.export = generate_sample_model(ssp_mod.Export)
@@ -1604,8 +1601,8 @@ def test_profile_inherit_is_inherited_has_responsibilities() -> None:
 
 def test_profile_inherit_is_inherited_no_provided() -> None:
     """ProfileInherit._is_inherited line 625: comp with no export.provided returns False."""
-    from trestle.core.generators import generate_sample_model
     import trestle.oscal.ssp as ssp_mod
+    from trestle.core.generators import generate_sample_model
 
     by_comp = generate_sample_model(ssp_mod.ByComponent)
     by_comp.export = generate_sample_model(ssp_mod.Export)
@@ -1616,8 +1613,8 @@ def test_profile_inherit_is_inherited_no_provided() -> None:
 
 def test_profile_inherit_is_inherited_not_implemented() -> None:
     """ProfileInherit._is_inherited line 628: comp not in 'implemented' state returns False."""
-    from trestle.core.generators import generate_sample_model
     import trestle.oscal.ssp as ssp_mod
+    from trestle.core.generators import generate_sample_model
     from trestle.oscal.common import ImplementationStatus
 
     by_comp = generate_sample_model(ssp_mod.ByComponent)
@@ -1630,8 +1627,8 @@ def test_profile_inherit_is_inherited_not_implemented() -> None:
 
 def test_profile_inherit_is_inherited_no_implementation_status() -> None:
     """A by-component with no implementation status is not treated as inherited."""
-    from trestle.core.generators import generate_sample_model
     import trestle.oscal.ssp as ssp_mod
+    from trestle.core.generators import generate_sample_model
 
     by_comp = generate_sample_model(ssp_mod.ByComponent)
     by_comp.export = generate_sample_model(ssp_mod.Export)
@@ -1652,3 +1649,40 @@ def test_profile_inherit_load_leveraged_ssp_not_found(tmp_trestle_dir: pathlib.P
     """ProfileInherit._load_leveraged_ssp lines 680-681: missing SSP raises TrestleError."""
     with pytest.raises(TrestleError, match='not found'):
         ProfileInherit._load_leveraged_ssp(tmp_trestle_dir, 'nonexistent_ssp')
+
+
+@pytest.mark.parametrize('ext', ['yml', 'yaml'])
+def test_profile_generate_and_resolve_yml_yaml(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, ext: str
+) -> None:
+    """Profile generate and resolve work with .yml and .yaml catalogs and profiles."""
+    from trestle.cli import Trestle
+    from trestle.common.model_utils import ModelUtils
+    from trestle.oscal.catalog import Catalog, Control
+    from trestle.oscal.common import IncludeAll
+    from trestle.oscal.profile import Profile
+
+    cat_name = f'{ext}cat'
+    prof_name = f'{ext}prof'
+    md_name = f'md_{ext}prof'
+    res_name = f'res_{ext}cat'
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'catalog', '-o', cat_name, '-x', ext])
+    assert Trestle().run() == 0
+    cat, cat_path = ModelUtils.load_model_for_class(tmp_trestle_dir, cat_name, Catalog)
+    cat.controls = [Control(id='ac-1', title='Access Control Policy')]
+    cat.oscal_write(cat_path)
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'profile', '-o', prof_name, '-x', ext])
+    assert Trestle().run() == 0
+    prof_obj, prof_path = ModelUtils.load_model_for_class(tmp_trestle_dir, prof_name, Profile)
+    prof_obj.imports[0].href = f'trestle://catalogs/{cat_name}/catalog.{ext}'
+    prof_obj.imports[0].include_all = IncludeAll()
+    prof_obj.oscal_write(prof_path)
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'author', 'profile-generate', '-n', prof_name, '-o', md_name])
+    assert Trestle().run() == 0
+    assert (tmp_trestle_dir / md_name / 'ac-1.md').exists()
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'author', 'profile-resolve', '-n', prof_name, '-o', res_name])
+    assert Trestle().run() == 0

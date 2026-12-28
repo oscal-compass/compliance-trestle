@@ -54,6 +54,15 @@ class Validator(ABC):
             Whether or not the model passed this validation test.
         """
 
+    @staticmethod
+    def _resolve_model_path(model_dir: pathlib.Path, model_type: str) -> pathlib.Path:
+        """Resolve top-level model path preserving .yml/.yaml/.json extensions."""
+        file_ext = FileContentType.path_to_file_extension(model_dir / model_type)
+        if not file_ext:
+            extension_type = trestle.common.file_utils.get_contextual_file_type(model_dir)
+            file_ext = FileContentType.to_file_extension(extension_type)
+        return model_dir / f'{model_type}{file_ext}'
+
     def validate(self, args: argparse.Namespace) -> int:
         """Perform the validation according to user options."""
         trestle_root = args.trestle_root  # trestle root is set via command line in args. Default is cwd.
@@ -71,8 +80,7 @@ class Validator(ABC):
                 if not model_dir.exists():
                     logger.warning(f'File load error File {model_dir} not found for load.')
                     return CmdReturnCodes.OSCAL_VALIDATION_ERROR.value
-                extension_type = trestle.common.file_utils.get_contextual_file_type(model_dir)
-                model_path = model_dir / f'{args.type}{FileContentType.to_file_extension(extension_type)}'
+                model_path = self._resolve_model_path(model_dir, args.type)
                 if _check_compat(model_path):
                     return CmdReturnCodes.OSCAL_VALIDATION_ERROR.value
                 try:
@@ -92,8 +100,7 @@ class Validator(ABC):
             model_tups = ModelUtils.get_all_models(trestle_root)
             for mt in model_tups:
                 model_dir = trestle_root / ModelUtils.model_type_to_model_dir(mt[0]) / mt[1]
-                extension_type = trestle.common.file_utils.get_contextual_file_type(model_dir)
-                model_path = model_dir / f'{mt[0]}{FileContentType.to_file_extension(extension_type)}'
+                model_path = self._resolve_model_path(model_dir, mt[0])
                 if _check_compat(model_path):
                     return CmdReturnCodes.OSCAL_VALIDATION_ERROR.value
                 try:

@@ -16,34 +16,33 @@
 import argparse
 import pathlib
 import shutil
+import sys
 from typing import Dict, List
+from unittest.mock import Mock
 
+import pytest
 from _pytest.monkeypatch import MonkeyPatch
-
 from pydantic import AnyUrl
-
-from tests import test_utils
-from tests.test_utils import FileChecker, setup_for_ssp, setup_for_ssp_fedramp
 
 import trestle.core.generators as gens
 import trestle.core.generic_oscal as generic
-import trestle.oscal.profile as prof
-import trestle.oscal.ssp as ossp
 import trestle.oscal.catalog as cat
 import trestle.oscal.component as comp
+import trestle.oscal.profile as prof
+import trestle.oscal.ssp as ossp
+from tests import test_utils
+from tests.test_utils import FileChecker, setup_for_ssp, setup_for_ssp_fedramp
 from trestle.common import const, file_utils, list_utils
 from trestle.common.model_utils import ModelUtils
-from trestle.core.commands.author.ssp import SSPAssemble, SSPFilter, SSPGenerate
-from trestle.core.catalog.catalog_writer import CatalogWriter
 from trestle.core.catalog.catalog_interface import CatalogInterface
+from trestle.core.catalog.catalog_writer import CatalogWriter
+from trestle.core.commands.author.ssp import SSPAssemble, SSPFilter, SSPGenerate
 from trestle.core.control_context import ContextPurpose, ControlContext
-from trestle.oscal.common import Parameter1, Property
 from trestle.core.control_reader import ControlReader
 from trestle.core.markdown.markdown_api import MarkdownAPI
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
-from unittest.mock import Mock
-
+from trestle.oscal.common import Parameter1, Property
 
 prof_name = 'comp_prof'
 ssp_name = 'my_ssp'
@@ -1872,3 +1871,34 @@ def test_construct_set_parameters_dict_aggregates_with_prof_origin_profile_purpo
 
     param_result = result.get(param_id, {})
     assert const.PROFILE_PARAM_VALUE_ORIGIN not in param_result
+
+
+@pytest.mark.parametrize('ext', ['yml', 'yaml'])
+def test_ssp_generate_with_yml_yaml_profile(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, ext: str) -> None:
+    """SSP generate resolves .yml and .yaml profiles from the trestle workspace."""
+    from trestle.cli import Trestle
+    from trestle.common.model_utils import ModelUtils
+    from trestle.oscal.catalog import Catalog, Control
+    from trestle.oscal.common import IncludeAll
+    from trestle.oscal.profile import Profile
+
+    cat_name = f'{ext}cat'
+    prof_name = f'{ext}prof'
+    md_name = f'md_{ext}ssp'
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'catalog', '-o', cat_name, '-x', ext])
+    assert Trestle().run() == 0
+    cat, cat_path = ModelUtils.load_model_for_class(tmp_trestle_dir, cat_name, Catalog)
+    cat.controls = [Control(id='ac-1', title='Access Control Policy')]
+    cat.oscal_write(cat_path)
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'profile', '-o', prof_name, '-x', ext])
+    assert Trestle().run() == 0
+    prof_obj, prof_path = ModelUtils.load_model_for_class(tmp_trestle_dir, prof_name, Profile)
+    prof_obj.imports[0].href = f'trestle://catalogs/{cat_name}/catalog.{ext}'
+    prof_obj.imports[0].include_all = IncludeAll()
+    prof_obj.oscal_write(prof_path)
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'author', 'ssp-generate', '-p', prof_name, '-o', md_name])
+    assert Trestle().run() == 0
+    assert (tmp_trestle_dir / md_name / 'ac-1.md').exists()

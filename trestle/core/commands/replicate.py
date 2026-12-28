@@ -25,10 +25,10 @@ from trestle.core.base_model import OscalBaseModel
 from trestle.core.commands.command_docs import CommandPlusDocs
 from trestle.core.commands.common.return_codes import CmdReturnCodes
 from trestle.core.models.actions import CreatePathAction, WriteFileAction
-from trestle.core.remote.security import PathSecurityValidator
 from trestle.core.models.elements import Element
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.models.plans import Plan
+from trestle.core.remote.security import PathSecurityValidator
 
 logger = logging.getLogger(__name__)
 
@@ -83,16 +83,15 @@ class ReplicateCmd(CommandPlusDocs):
                 f'Input file {args.name} has no json or yaml file at expected location {input_file_stem}.'
             )
 
-        input_file = input_file_stem.with_suffix(FileContentType.to_file_extension(content_type))
+        file_ext = FileContentType.path_to_file_extension(input_file_stem)
+        input_file = input_file_stem.with_suffix(file_ext)
 
         # 3 Distributed load from file
         _, model_alias, model_instance = ModelUtils.load_distributed(input_file, trestle_root)
         if not isinstance(model_instance, OscalBaseModel):
             raise TrestleError(f'Failed to load top-level model from {input_file}.')
 
-        rep_model_path = (
-            trestle_root / plural_path / args.output / (model_alias + FileContentType.to_file_extension(content_type))
-        )
+        rep_model_path = trestle_root / plural_path / args.output / (model_alias + file_ext)
 
         # Validate output path to prevent path traversal outside the model type directory
         PathSecurityValidator.validate_local_path(rep_model_path, trestle_root / plural_path)

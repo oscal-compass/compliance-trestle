@@ -26,13 +26,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Type, Union, get_args, get_origin
 
-from ruamel.yaml import YAML
-
 from pydantic import BaseModel, ConfigDict, RootModel, create_model
+from ruamel.yaml import YAML
 
 import trestle.common
 import trestle.common.common_types
-from trestle.common import const, err, list_utils, str_utils, type_utils as utils
+from trestle.common import const, err, list_utils, str_utils
+from trestle.common import type_utils as utils
 from trestle.common.common_types import TG, TopLevelOscalModel
 from trestle.common.err import TrestleError, TrestleNotFoundError
 from trestle.common.file_utils import extract_trestle_project_root, iterdir_without_hidden_files
@@ -414,10 +414,14 @@ class ModelUtils:
         """
         root_model_path = ModelUtils._root_path_for_top_level_model(trestle_root, model_name, model_class)  # type: ignore
         if file_content_type is None:
-            file_content_type = FileContentType.path_to_content_type(root_model_path)
-        if not FileContentType.is_readable_file(file_content_type):
-            raise TrestleError(f'Unable to load model {model_name} without specifying json or yaml.')
-        full_model_path = root_model_path.with_suffix(FileContentType.to_file_extension(file_content_type))
+            file_ext = FileContentType.path_to_file_extension(root_model_path)
+            if not file_ext:
+                raise TrestleError(f'Unable to load model {model_name} without specifying json or yaml.')
+            full_model_path = root_model_path.with_suffix(file_ext)
+        else:
+            if not FileContentType.is_readable_file(file_content_type):
+                raise TrestleError(f'Unable to load model {model_name} without specifying json or yaml.')
+            full_model_path = root_model_path.with_suffix(FileContentType.to_file_extension(file_content_type))
         _, _, model = ModelUtils.load_distributed(full_model_path, trestle_root)
         return model, full_model_path  # type: ignore
 
@@ -786,15 +790,14 @@ class ModelUtils:
 
         If file_content_type is given it will not inspect the file system or confirm the needed path and file exists.
         """
+        root_path = ModelUtils._root_path_for_top_level_model(trestle_root, model_name, model_class)
         if file_content_type is None:
-            root_model_path = ModelUtils._root_path_for_top_level_model(trestle_root, model_name, model_class)
-            file_content_type = FileContentType.path_to_content_type(root_model_path)
-            if not FileContentType.is_readable_file(file_content_type):
+            file_ext = FileContentType.path_to_file_extension(root_path)
+            if not file_ext:
                 return None
 
-            return root_model_path.with_suffix(FileContentType.to_file_extension(file_content_type))
+            return root_path.with_suffix(file_ext)
 
-        root_path = ModelUtils._root_path_for_top_level_model(trestle_root, model_name, model_class)
         return root_path.with_suffix(FileContentType.to_file_extension(file_content_type))
 
     @staticmethod

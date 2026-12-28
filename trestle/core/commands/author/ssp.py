@@ -39,7 +39,6 @@ from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.core.catalog.catalog_reader import CatalogReader
 from trestle.core.commands.author.common import AuthorCommonCommand
 from trestle.core.commands.author.component import ComponentAssemble
-from trestle.core.remote.security import PathSecurityValidator
 from trestle.core.commands.common.cmd_utils import clear_folder
 from trestle.core.commands.common.return_codes import CmdReturnCodes
 from trestle.core.control_context import ContextPurpose, ControlContext
@@ -49,6 +48,7 @@ from trestle.core.crm.ssp_inheritance_api import SSPInheritanceAPI
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
 from trestle.core.remote.cache import FetcherFactory
+from trestle.core.remote.security import PathSecurityValidator
 from trestle.core.validator import Validator
 from trestle.core.validator_factory import validator_factory
 
@@ -178,7 +178,14 @@ class SSPGenerate(AuthorCommonCommand):
         profile_in_trestle_dir = '://' not in profile_name_or_href
         profile_href = profile_name_or_href
         if profile_in_trestle_dir:
-            local_path = f'profiles/{profile_name_or_href}/profile.json'
+            resolved_profile = ModelUtils.get_model_path_for_name_and_class(
+                trestle_root, profile_name_or_href, prof.Profile
+            )
+            local_path = (
+                resolved_profile.relative_to(trestle_root).as_posix()
+                if resolved_profile is not None
+                else f'profiles/{profile_name_or_href}/profile.json'
+            )
             profile_href = const.TRESTLE_HREF_HEADING + local_path
             profile_path = trestle_root / local_path
             _, _, context.profile = ModelUtils.load_distributed(profile_path, trestle_root)
@@ -233,7 +240,14 @@ class SSPGenerate(AuthorCommonCommand):
         ssp_in_trestle_dir = '://' not in leveraged_ssp_name_or_href
         ssp_href = leveraged_ssp_name_or_href
         if ssp_in_trestle_dir:
-            local_path = f'{const.MODEL_DIR_SSP}/{leveraged_ssp_name_or_href}/system-security-plan.json'
+            resolved_ssp = ModelUtils.get_model_path_for_name_and_class(
+                trestle_root, leveraged_ssp_name_or_href, ossp.SystemSecurityPlan
+            )
+            local_path = (
+                resolved_ssp.relative_to(trestle_root).as_posix()
+                if resolved_ssp is not None
+                else f'{const.MODEL_DIR_SSP}/{leveraged_ssp_name_or_href}/system-security-plan.json'
+            )
             ssp_href = const.TRESTLE_HREF_HEADING + local_path
 
         inheritance_view_path: pathlib.Path = md_path.joinpath(const.INHERITANCE_VIEW_DIR)

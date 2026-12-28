@@ -18,13 +18,11 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
-import pytest
-
-from tests import test_utils
-
 import trestle.common.err as err
+from tests import test_utils
 from trestle.cli import Trestle
 from trestle.common import const
 from trestle.common.model_utils import ModelUtils
@@ -213,3 +211,27 @@ def test_replicate_file_system(tmp_trestle_dir: Path, monkeypatch: MonkeyPatch) 
     monkeypatch.setattr('trestle.common.file_utils.extract_trestle_project_root', mock_return)
     with pytest.raises(err.TrestleError):
         ReplicateCmd.replicate_object('catalog', args)
+
+
+@pytest.mark.parametrize('ext', ['yml', 'yaml'])
+def test_replicate_preserves_yml_and_yaml_extension(tmp_trestle_dir: Path, monkeypatch: MonkeyPatch, ext: str) -> None:
+    """Replicate preserves .yml and .yaml extensions and ModelUtils resolves them accurately."""
+    from trestle.common.model_utils import ModelUtils
+
+    src_name = f'src_{ext}'
+    dst_name = f'dst_{ext}'
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'catalog', '-o', src_name, '-x', ext])
+    assert Trestle().run() == 0
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'replicate', 'catalog', '-n', src_name, '-o', dst_name])
+    assert Trestle().run() == 0
+
+    expected_dst = tmp_trestle_dir / 'catalogs' / dst_name / f'catalog.{ext}'
+    other_ext = 'yaml' if ext == 'yml' else 'yml'
+    assert expected_dst.exists()
+    assert not (tmp_trestle_dir / 'catalogs' / dst_name / f'catalog.{other_ext}').exists()
+
+    resolved_path = ModelUtils.get_model_path_for_name_and_class(tmp_trestle_dir, dst_name, Catalog)
+    assert resolved_path == expected_dst
+    _, loaded_path = ModelUtils.load_model_for_class(tmp_trestle_dir, dst_name, Catalog)
+    assert loaded_path == expected_dst

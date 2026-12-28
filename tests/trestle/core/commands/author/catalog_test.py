@@ -19,14 +19,11 @@ import pathlib
 import shutil
 import sys
 
-from _pytest.monkeypatch import MonkeyPatch
-
 import pytest
-
+from _pytest.monkeypatch import MonkeyPatch
 from ruamel.yaml import YAML
 
 from tests import test_utils
-
 from trestle.cli import Trestle
 from trestle.common import const, file_utils
 from trestle.common.model_utils import ModelUtils
@@ -836,3 +833,34 @@ def test_catalog_tab_in_statement(tmp_trestle_dir: pathlib.Path, monkeypatch: Mo
     statement_part_n = control.parts[0].parts[1]
     assert statement_part_n.id == 'ac-2_smt.n'
     assert statement_part_n.parts[0].id == 'ac-2_smt.n.n.1'
+
+
+@pytest.mark.parametrize('ext', ['yml', 'yaml'])
+def test_catalog_generate_and_assemble_yml_yaml(
+    tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, ext: str
+) -> None:
+    """Catalog generate and assemble work with .yml and .yaml catalogs and preserve extension."""
+    from trestle.cli import Trestle
+    from trestle.common.model_utils import ModelUtils
+    from trestle.oscal.catalog import Catalog, Control
+
+    cat_name = f'{ext}cat'
+    md_name = f'md_{ext}cat'
+    out_name = f'assem_{ext}cat'
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'catalog', '-o', cat_name, '-x', ext])
+    assert Trestle().run() == 0
+
+    cat, cat_path = ModelUtils.load_model_for_class(tmp_trestle_dir, cat_name, Catalog)
+    cat.controls = [Control(id='ac-1', title='Access Control Policy')]
+    cat.oscal_write(cat_path)
+
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'author', 'catalog-generate', '-n', cat_name, '-o', md_name])
+    assert Trestle().run() == 0
+    assert (tmp_trestle_dir / md_name / 'ac-1.md').exists()
+
+    monkeypatch.setattr(
+        sys, 'argv', ['trestle', 'author', 'catalog-assemble', '-m', md_name, '-n', cat_name, '-o', out_name]
+    )
+    assert Trestle().run() == 0
+    assert (tmp_trestle_dir / 'catalogs' / out_name / f'catalog.{ext}').exists()

@@ -91,7 +91,10 @@ class CatalogGenerate(AuthorCommonCommand):
                 except YAMLError as e:
                     raise TrestleError(f'YAML error loading yaml header {args.yaml_header} for ssp generation: {e}')
 
-            catalog_path = trestle_root / f'catalogs/{args.name}/catalog.json'
+            catalog_path = (
+                ModelUtils.get_model_path_for_name_and_class(trestle_root, args.name, Catalog)
+                or trestle_root / f'catalogs/{args.name}/catalog.json'
+            )
 
             return self.generate_markdown(
                 trestle_root, catalog_path, markdown_path, yaml_header, args.overwrite_header_values
@@ -249,15 +252,20 @@ class CatalogAssemble(AuthorCommonCommand):
 
         md_catalog.metadata.oscal_version = OSCAL_VERSION
 
-        # we still may not know the assem_cat_path but can now create it with file content type
-        assem_cat_path = ModelUtils.get_model_path_for_name_and_class(
-            trestle_root, assem_cat_name, Catalog, new_content_type
-        )
+        # preserve existing destination path (including .yml); otherwise construct from content type
+        if not assem_cat_path:
+            assem_cat_path = ModelUtils.get_model_path_for_name_and_class(
+                trestle_root, assem_cat_name, Catalog, new_content_type
+            )
+            if assem_cat_path is None:  # pragma: no cover
+                raise TrestleError(f'Unable to determine destination path for catalog {assem_cat_name}.')
+            if parent_cat_name and parent_cat_path.suffix == '.yml':
+                assem_cat_path = assem_cat_path.with_suffix('.yml')
 
         if assem_cat_path.parent.exists():
             logger.info('Creating catalog from markdown and destination catalog exists, so updating.')
             shutil.rmtree(str(assem_cat_path.parent))
 
         assem_cat_path.parent.mkdir(parents=True, exist_ok=True)
-        md_catalog.oscal_write(assem_cat_path.parent / 'catalog.json')
+        md_catalog.oscal_write(assem_cat_path)
         return CmdReturnCodes.SUCCESS.value
