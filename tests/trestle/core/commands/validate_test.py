@@ -22,12 +22,8 @@ import shutil
 import sys
 from uuid import uuid4
 
-from _pytest.monkeypatch import MonkeyPatch
-
 import pytest
-
-from tests import test_utils
-from tests.test_utils import setup_for_ssp
+from _pytest.monkeypatch import MonkeyPatch
 
 import trestle.common.const as const
 import trestle.core.generators as gens
@@ -35,6 +31,8 @@ import trestle.oscal.assessment_plan as ap
 import trestle.oscal.common as common
 import trestle.oscal.profile as prof
 import trestle.oscal.ssp as ossp
+from tests import test_utils
+from tests.test_utils import setup_for_ssp
 from trestle import cli
 from trestle.cli import Trestle
 from trestle.common.model_utils import ModelUtils
@@ -881,8 +879,9 @@ def test_links_validator_no_back_matter() -> None:
 
 def test_links_validator_duplicate_uuids_quiet() -> None:
     """LinksValidator.model_is_valid: duplicate resource UUIDs covered in both quiet and non-quiet mode."""
-    from trestle.core.links_validator import LinksValidator
     from uuid import uuid4
+
+    from trestle.core.links_validator import LinksValidator
 
     validator = LinksValidator()
     dup_uuid = str(uuid4())
@@ -900,8 +899,9 @@ def test_links_validator_duplicate_uuids_quiet() -> None:
 
 def test_links_validator_refs_not_in_resources_quiet() -> None:
     """LinksValidator: refs not in resources and resources not in refs, both quiet modes."""
-    from trestle.core.links_validator import LinksValidator
     from uuid import uuid4
+
+    from trestle.core.links_validator import LinksValidator
 
     validator = LinksValidator()
     # Build a catalog with a resource UUID that is NOT referenced anywhere in the model
@@ -914,3 +914,22 @@ def test_links_validator_refs_not_in_resources_quiet() -> None:
     assert validator.model_is_valid(cat_obj, False, None)
     # quiet=True should also return True
     assert validator.model_is_valid(cat_obj, True, None)
+
+
+@pytest.mark.parametrize('ext', ['yml', 'yaml'])
+def test_validate_yml_and_yaml_catalog(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch, ext: str) -> None:
+    """Validate catalogs created with -x yml and -x yaml via -n, -t, and --all."""
+    from trestle.cli import Trestle
+
+    cat_name = f'{ext}cat'
+    monkeypatch.setattr(sys, 'argv', ['trestle', 'create', '-t', 'catalog', '-o', cat_name, '-x', ext])
+    assert Trestle().run() == 0
+    assert (tmp_trestle_dir / 'catalogs' / cat_name / f'catalog.{ext}').exists()
+
+    for cmd in [
+        ['trestle', 'validate', '-t', 'catalog', '-n', cat_name],
+        ['trestle', 'validate', '-t', 'catalog'],
+        ['trestle', 'validate', '--all'],
+    ]:
+        monkeypatch.setattr(sys, 'argv', cmd)
+        assert Trestle().run() == 0

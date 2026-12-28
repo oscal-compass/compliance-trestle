@@ -35,15 +35,14 @@ from trestle.common.err import TrestleError, TrestleNotFoundError, handle_generi
 from trestle.common.list_utils import (
     as_filtered_list,
     as_list,
-    comma_sep_to_list,
     comma_colon_sep_to_dict,
+    comma_sep_to_list,
     deep_set,
     none_if_empty,
 )
 from trestle.common.load_validate import load_validate_model_name
 from trestle.common.model_utils import ModelUtils
 from trestle.core.catalog.catalog_api import CatalogAPI
-from trestle.core.remote.security import PathSecurityValidator
 from trestle.core.commands.author.common import AuthorCommonCommand
 from trestle.core.commands.common.cmd_utils import clear_folder
 from trestle.core.commands.common.return_codes import CmdReturnCodes
@@ -51,6 +50,7 @@ from trestle.core.control_context import ContextPurpose, ControlContext
 from trestle.core.control_interface import ParameterRep
 from trestle.core.models.file_content_type import FileContentType
 from trestle.core.profile_resolver import ProfileResolver
+from trestle.core.remote.security import PathSecurityValidator
 from trestle.oscal import OSCAL_VERSION
 
 logger = logging.getLogger(__name__)
@@ -111,7 +111,10 @@ class ProfileGenerate(AuthorCommonCommand):
             # combine command line sections with any in the yaml header, with priority to command line
             sections_dict = comma_colon_sep_to_dict(args.sections)
 
-            profile_path = trestle_root / f'profiles/{args.name}/profile.json'
+            profile_path = (
+                ModelUtils.get_model_path_for_name_and_class(trestle_root, args.name, prof.Profile)
+                or trestle_root / f'profiles/{args.name}/profile.json'
+            )
 
             return self.generate_markdown(
                 trestle_root,
@@ -490,7 +493,10 @@ class ProfileResolve(AuthorCommonCommand):
         try:
             log.set_log_level_from_args(args)
             trestle_root: pathlib.Path = args.trestle_root
-            profile_path = trestle_root / f'profiles/{args.name}/profile.json'
+            profile_path = (
+                ModelUtils.get_model_path_for_name_and_class(trestle_root, args.name, prof.Profile)
+                or trestle_root / f'profiles/{args.name}/profile.json'
+            )
             catalog_name = args.output
             show_values = args.show_values
             param_format = args.bracket_format
@@ -802,7 +808,7 @@ class ProfileInherit(AuthorCommonCommand):
 
             # Compute control sets and create import
             include_with_ids, exclude_with_ids = ProfileInherit._compute_control_sets(catalog_api, leveraged_ssp)
-            local_path = f'profiles/{parent_prof_name}/profile.json'
+            local_path = parent_prof_path.relative_to(trestle_root).as_posix()
             profile_import = ProfileInherit._create_profile_import(include_with_ids, exclude_with_ids, local_path)
 
             # Create or update result profile
