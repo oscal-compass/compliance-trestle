@@ -2028,3 +2028,17 @@ class TestCredentialSecurity:
         assert isinstance(fetcher, HTTPSFetcher)
         assert fetcher._username == 'custom_user'
         assert fetcher._password == 'custom_pass'
+
+
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://example.com:abc/catalog.json',
+        'https://example.com:99999/catalog.json',
+        'sftp://user@example.com:abc/catalog.json',
+    ],
+)
+def test_url_validator_rejects_invalid_port(url: str) -> None:
+    """Test that a non-numeric or out of range port raises TrestleError."""
+    with pytest.raises(TrestleError, match='Invalid URL format'):
+        URLSecurityValidator().validate_url(url)

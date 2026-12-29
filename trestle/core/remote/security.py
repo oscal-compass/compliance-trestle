@@ -278,6 +278,7 @@ class URLSecurityValidator:
         """Parse and validate basic URL structure."""
         try:
             parsed = parse.urlparse(url)
+            _ = parsed.port  # raises ValueError if the port is not a number in range
         except Exception as e:
             raise TrestleError(f'Invalid URL format: {url}') from e
 
