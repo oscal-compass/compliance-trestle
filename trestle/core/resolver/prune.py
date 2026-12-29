@@ -61,7 +61,7 @@ class Prune(Pipeline.Filter):
         return control_ids
 
     def _find_needed_control_ids(self, cat_interface: CatalogInterface) -> List[str]:
-        """Get list of control_ids needed by profile and corresponding groups."""
+        """Get list of control_ids needed by profile in source catalog order."""
         # Handle Union type: Import1 has include_all, Import2 has include_controls
         if hasattr(self._import, 'include_controls') and self._import.include_controls is not None:
             include_ids = self._controls_selected(self._import.include_controls, cat_interface)
@@ -74,7 +74,14 @@ class Prune(Pipeline.Filter):
 
         if not set(include_ids).issuperset(set(exclude_ids)):
             logger.debug(f'include_ids is not a superset of exclude_ids in import {self._import.href}')
-        return sorted([id_ for id_ in include_ids if id_ not in exclude_ids])
+        exclude_set = set(exclude_ids)
+        needed_set = {id_ for id_ in include_ids if id_ not in exclude_set}
+        catalog_ids = cat_interface.get_control_ids()
+        ordered_ids = [id_ for id_ in catalog_ids if id_ in needed_set]
+        if len(ordered_ids) != len(needed_set):
+            catalog_id_set = set(catalog_ids)
+            ordered_ids.extend(sorted(id_ for id_ in needed_set if id_ not in catalog_id_set))
+        return ordered_ids
 
     def _prune_control(self, needed_ids: List[str], control: cat.Control, exclude_ids: List[str]) -> cat.Control:
         """
