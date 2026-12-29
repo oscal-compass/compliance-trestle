@@ -89,6 +89,8 @@ class MergeCmd(CommandPlusDocs):
         # 1. Load desination model into a stripped model
         # Load destination model
         destination_path = element_path.get_preceding_path()
+        if destination_path is None:
+            raise TrestleError(f'Invalid element path {element_path} with no preceding path')
         destination_model_alias = destination_path.get_last()
         trace.log(f'merge destination model alias: {destination_model_alias}')
         trace.log('merge getting contextual file type effective working directory')

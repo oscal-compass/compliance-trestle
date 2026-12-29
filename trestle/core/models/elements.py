@@ -15,7 +15,7 @@
 
 import logging
 import pathlib
-from typing import Any, List, Optional, Type, Union, cast
+from typing import Any, Dict, List, Optional, Tuple, Type, Union, cast
 
 import typing_extensions
 
@@ -31,7 +31,7 @@ from trestle.common.err import TrestleError, TrestleNotFoundError
 from trestle.common.model_utils import _get_model_type_from_union
 from trestle.common.model_utils import ModelUtils
 from trestle.common.str_utils import AliasMode, classname_to_alias
-from trestle.core.base_model import OscalBaseModel
+from trestle.core.base_model import FieldWrapper, OscalBaseModel
 from trestle.core.models.file_content_type import FileContentType
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,7 @@ class ElementPath:
         else:
             effective_path = self._path
 
+        prev_model: Any
         if not root_model:
             # lookup root model from top level oscal models or fail
             prev_model = self._top_level_type_lookup(effective_path[0])
@@ -197,22 +198,22 @@ class ElementPath:
                 model_config = ConfigDict(populate_by_name=True, validate_assignment=True)
 
                 @classmethod
-                def oscal_read(cls, path: pathlib.Path):
+                def oscal_read(cls, path: pathlib.Path) -> Optional[OscalBaseModel]:
                     """Read from OSCAL JSON/YAML file."""
                     return OscalBaseModel.oscal_read.__func__(cls, path)
 
-                def oscal_write(self, path: pathlib.Path):
+                def oscal_write(self, path: pathlib.Path) -> None:
                     """Write to OSCAL JSON/YAML file."""
-                    return OscalBaseModel.oscal_write(self, path)
+                    return OscalBaseModel.oscal_write(cast(Any, self), path)
 
                 @classmethod
-                def alias_to_field_map(cls):
+                def alias_to_field_map(cls) -> Dict[str, FieldWrapper]:
                     """Get alias to field mapping."""
                     return OscalBaseModel.alias_to_field_map.__func__(cls)
 
             DynamicRootModel.__name__ = class_name
             DynamicRootModel.__qualname__ = class_name
-            return DynamicRootModel
+            return cast(Type[OscalBaseModel], DynamicRootModel)
         # Resolve Union types before returning
         # This handles cases like Group1|Group2 or Parameter1|Parameter2
         resolved_type = _get_model_type_from_union(base_type)
@@ -256,7 +257,7 @@ class ElementPath:
         """Return the path parts as a dot-separated string."""
         return self.PATH_SEPARATOR.join(self.get())
 
-    def get_parent(self) -> 'ElementPath':
+    def get_parent(self) -> Optional['ElementPath']:
         """Return the parent path.
 
         It can be None or a valid ElementPath
@@ -294,8 +295,9 @@ class ElementPath:
     def get_full_path_parts(self) -> List[str]:
         """Get full path parts to the element including parent path parts as a list."""
         path_parts = []
-        if self.get_parent() is not None:
-            parent_path_parts = self.get_parent().get_full_path_parts()
+        parent = self.get_parent()
+        if parent is not None:
+            parent_path_parts = parent.get_full_path_parts()
             path_parts.extend(parent_path_parts)
             path_parts.extend(self.get()[1:])  # don't use the first part
         else:
@@ -303,7 +305,7 @@ class ElementPath:
 
         return path_parts
 
-    def get_preceding_path(self) -> 'ElementPath':
+    def get_preceding_path(self) -> Optional['ElementPath']:
         """Return the element path to the preceding element in the path."""
         # if it is available then return otherwise compute
         if self._preceding_path is None:
@@ -331,7 +333,7 @@ class ElementPath:
             good_model = model_file
         return good_model
 
-    def make_absolute(self, model_dir: pathlib.Path, reference_dir: pathlib.Path):
+    def make_absolute(self, model_dir: pathlib.Path, reference_dir: pathlib.Path) -> None:
         """Make the parts absolute from the top model dir."""
         # Match the current relative element path to the model directory and reference directory
         # If the element path is partial and doesn't connect to the top of the model,
@@ -404,7 +406,7 @@ class ElementPath:
         """Return string representation of element path."""
         return self.to_string()
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Override equality method."""
         if not isinstance(other, ElementPath):
             return False
@@ -438,19 +440,20 @@ class Element:
         if wrapper_alias == '' and wrapper_alias != self.IGNORE_WRAPPER_ALIAS:
             class_name = elem.__class__.__name__
             if utils.is_collection_field_type(elem):
-                class_name = self._get_singular_classname()
-                if class_name is None:
+                singular_class_name = self._get_singular_classname()
+                if singular_class_name is None:
                     raise TrestleError(
                         f'wrapper_alias not found for a collection type object: {elem.__class__.__name__}'
                     )
+                class_name = singular_class_name
             wrapper_alias = str_utils.classname_to_alias(class_name, AliasMode.JSON)
 
         self._wrapper_alias: str = wrapper_alias
 
-    def _get_singular_classname(self) -> str:
+    def _get_singular_classname(self) -> Optional[str]:
         """Get the inner class name for list or dict objects (Pydantic v2 RootModel)."""
         # this assumes all items in list and all values in dict are same type
-        class_name = None
+        class_name: Optional[str] = None
         root = getattr(self._elem, 'root', None)
         if root is not None:
             type_str = root.__class__.__name__
@@ -464,7 +467,7 @@ class Element:
         """Return the model object."""
         return self._elem
 
-    def _split_element_path(self, element_path: ElementPath):
+    def _split_element_path(self, element_path: ElementPath) -> Tuple[str, List[str]]:
         """Split the element path into root_model and remaing attr names."""
         path_parts = element_path.get()
         root_model = path_parts[0]
@@ -473,8 +476,8 @@ class Element:
         return root_model, path_parts
 
     def get_at(
-        self, element_path: ElementPath = None, check_parent: bool = True
-    ) -> Union[OscalBaseModel, List[OscalBaseModel]]:
+        self, element_path: Optional[ElementPath] = None, check_parent: bool = True
+    ) -> Optional[Union[OscalBaseModel, List[OscalBaseModel]]]:
         """Get the element at the specified element path.
 
         it will return the sub-model object at the path. Sub-model object
@@ -494,14 +497,11 @@ class Element:
             elm = elm.root
 
         # if parent exists and does not end with wildcard, use the parent as the starting element for search
-        if (
-            check_parent
-            and element_path.get_parent() is not None
-            and element_path.get_parent().get_last() != ElementPath.WILDCARD
-        ):
-            elm_at = self.get_at(element_path.get_parent())
+        parent_path = element_path.get_parent()
+        if check_parent and parent_path is not None and parent_path.get_last() != ElementPath.WILDCARD:
+            elm_at = self.get_at(parent_path)
             if elm_at is None:
-                raise TrestleNotFoundError(f'Invalid parent path {element_path.get_parent()}')
+                raise TrestleNotFoundError(f'Invalid parent path {parent_path}')
             elm = elm_at
 
         # return the sub-element at the specified path
@@ -530,7 +530,7 @@ class Element:
         preceding_elm: Optional[OscalBaseModel] = self.get_at(preceding_path)
         return preceding_elm
 
-    def _get_sub_element_obj(self, sub_element):
+    def _get_sub_element_obj(self, sub_element: Any) -> Any:
         """Convert sub element into allowed model obj."""
         if not self.is_allowed_sub_element_type(sub_element):
             raise TrestleError(
@@ -573,7 +573,8 @@ class Element:
                 )
 
             # since wildcard * is there, we need to go one level up for preceding element in the path
-            preceding_elm = self.get_preceding_element(element_path.get_preceding_path())
+            preceding_path = element_path.get_preceding_path()
+            preceding_elm = self.get_preceding_element(preceding_path) if preceding_path is not None else None
         else:
             # get the preceding element in the path
             preceding_elm = self.get_preceding_element(element_path)
@@ -636,7 +637,7 @@ class Element:
         return json_data
 
     @classmethod
-    def get_sub_element_class(cls, parent_elm: OscalBaseModel, sub_element_name: str):
+    def get_sub_element_class(cls, parent_elm: OscalBaseModel, sub_element_name: str) -> Any:
         """Get the class of the sub-element."""
         sub_element_class = parent_elm.__class__.model_fields[sub_element_name].annotation
         return sub_element_class
@@ -647,7 +648,7 @@ class Element:
         return cls._allowed_sub_element_types
 
     @classmethod
-    def is_allowed_sub_element_type(cls, elm) -> bool:
+    def is_allowed_sub_element_type(cls, elm: object) -> bool:
         """Check if is of allowed sub element type."""
         # FIXME: The following logic does not use the _allowed_sub_element_types being defined for the class
         if (
