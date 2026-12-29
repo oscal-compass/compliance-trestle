@@ -14,11 +14,15 @@
 """Tests for csv_to_oscal_mc_utilities module."""
 
 import pathlib
+from typing import Optional
 
 import pytest
 
 from tests import test_utils
 
+from trestle.core.catalog.catalog_interface import CatalogInterface
+from trestle.oscal.catalog import Catalog
+from trestle.oscal.common import Part
 from trestle.tasks.csv_to_oscal_mc_utilities import HrefManager
 
 
@@ -46,16 +50,46 @@ def test_href_manager_add_catalog(tmp_path: pathlib.Path) -> None:
     assert manager._map_href_type[str(catalog_path)] == 'catalog'
 
 
-def test_href_manager_add_catalog_failure() -> None:
-    """Test adding a catalog with invalid path."""
+@pytest.mark.parametrize('missing_href', ['nonexistent_catalog.json', 'trestle://catalogs/nist/catalog.json'])
+def test_href_manager_add_catalog_failure(missing_href: str) -> None:
+    """Test adding a catalog that cannot be read."""
     manager = HrefManager()
 
-    # Test with non-existent file - it logs a warning but returns True
-    # because the exception is caught and logged
-    result = manager.add_catalog('nonexistent_catalog.json')
-    # The method catches exceptions and returns False only on actual exceptions
-    # But oscal_read may not raise an exception for missing files
-    assert result is not None  # Just verify it completes
+    assert manager.add_catalog(missing_href) is False
+    assert manager._map_href_ci == {}
+    assert manager._map_href_type == {}
+
+
+@pytest.mark.parametrize('missing_href', ['nonexistent_catalog.json', 'trestle://catalogs/nist/catalog.json'])
+def test_href_manager_add_missing_href(monkeypatch: pytest.MonkeyPatch, missing_href: str) -> None:
+    """Test that an unreadable catalog falls back to a profile and then raises."""
+    manager = HrefManager()
+    attempted = []
+    original = manager.add_resolved_profile
+
+    def track_profile(href: str) -> bool:
+        attempted.append(href)
+        return original(href)
+
+    monkeypatch.setattr(manager, 'add_resolved_profile', track_profile)
+
+    with pytest.raises(RuntimeError, match='Error loading href'):
+        manager.add(missing_href)
+    assert attempted == [missing_href]
+    assert manager._map_href_ci == {}
+    assert manager._map_href_type == {}
+
+
+def test_href_manager_add_falls_back_to_resolved_href(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test that a trestle URI falls back to the profile resolver."""
+    test_utils.setup_for_multi_profile(tmp_trestle_dir, False, True)
+    manager = HrefManager(root=str(tmp_trestle_dir))
+    href = 'trestle://profiles/main_profile/profile.json'
+
+    assert manager.add_catalog(href) is False
+    manager.add(href)
+    assert manager.get_type(href) == 'profile'
+    assert manager.get_id(href, 'ac-1') == 'ac-1'
 
 
 def test_href_manager_add_resolved_profile(tmp_trestle_dir: pathlib.Path) -> None:
@@ -252,6 +286,34 @@ def test_href_manager_add_duplicate_href() -> None:
     # Add same catalog again - should not add duplicate
     manager.add(str(catalog_path))
     assert len(manager._map_href_ci) == initial_count
+
+
+@pytest.mark.parametrize(
+    ('id_name', 'expected'), [('ac-1_smt', 'ac-1_smt'), ('ac-1_smt.a', 'ac-1_smt.a'), ('ac-1_smt.missing', None)]
+)
+def test_href_manager_get_id_skips_parts_without_id(
+    tmp_path: pathlib.Path, id_name: str, expected: Optional[str]
+) -> None:
+    """Test that parts and subparts without an id do not prevent finding later parts."""
+    catalog = Catalog.oscal_read(pathlib.Path('tests/data/json/simplified_nist_catalog.json'))
+    assert isinstance(catalog, Catalog)
+    control = CatalogInterface(catalog).get_control('ac-1')
+    assert control is not None
+
+    unnamed = Part(name='guidance', prose='no id')
+    subpart = Part(id='ac-1_smt.a', name='statement', prose='subpart')
+    parent = Part(id='ac-1_smt', name='statement', parts=[unnamed, subpart])
+    control.parts = [unnamed, parent]
+
+    manager = HrefManager()
+    assert manager._get_subpart(parent, 'ac-1_smt.a') == subpart
+
+    catalog_path = tmp_path / 'catalog.json'
+    catalog.oscal_write(catalog_path)
+    href = str(catalog_path)
+    manager.add(href)
+    assert manager.get_id(href, id_name) == expected
+    assert manager.get_id_list(href, [id_name]) == ([expected] if expected else [])
 
 
 # Made with Bob
