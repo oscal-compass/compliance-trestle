@@ -15,6 +15,7 @@
 """Tanium to OSCAL task tests."""
 
 import configparser
+import json
 import os
 import pathlib
 
@@ -399,3 +400,51 @@ def test_tanium_execute_quiet(tmp_path, quiet, verbose):
     retval = tgt.execute()
     assert retval == TaskOutcome.SUCCESS
     assert tgt._verbose is verbose
+
+
+def test_tanium_multiprocessing_preserves_common_props():
+    """Ensure multiprocessing merges worker-collected common properties back into result.props."""
+    blob = json.dumps(
+        [
+            {
+                'Computer Name': 'host-1',
+                'Tanium Client IP Address': '10.0.0.1',
+                'IP Address': ['10.0.0.1'],
+                'Count': '1',
+                'Comply - Compliance Findings': [
+                    {
+                        'Check ID': 'CIS Benchmark;1.0.0;Level 1;1;rule-1',
+                        'State': 'pass',
+                        'Rule ID': 'rule-1',
+                        'Timestamp': '2026-01-01T00:00:00Z',
+                    },
+                    {
+                        'Check ID': 'CIS Benchmark;1.0.0;Level 1;1;rule-1',
+                        'State': 'pass',
+                        'Rule ID': 'rule-2',
+                        'Timestamp': '2026-01-01T00:00:00Z',
+                    },
+                ],
+            }
+        ]
+    )
+
+    def _run(cpus_max: int):
+        transformer = tanium.TaniumResultToOscalARTransformer()
+        transformer.set_modes({'aggregate': True, 'blocksize': 1, 'cpus_max': cpus_max, 'cpus_min': 1})
+        return transformer.transform(blob).root[0]
+
+    single_result = _run(1)
+    multi_result = _run(2)
+
+    assert single_result.props is not None
+    assert multi_result.props is not None
+    assert [p.model_dump() for p in multi_result.props] == [p.model_dump() for p in single_result.props]
+    assert {p.name for p in multi_result.props} == {
+        'Check_ID',
+        'Check_ID_Benchmark',
+        'Check_ID_Version',
+        'Check_ID_Level',
+        'State',
+        'Timestamp',
+    }
