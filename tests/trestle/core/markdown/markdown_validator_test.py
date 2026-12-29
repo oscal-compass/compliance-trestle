@@ -445,6 +445,76 @@ def test_instance_template_version_header_validation_without_mutation() -> None:
     assert 'x-trestle-template-version' in template
     assert 'x-trestle-template-version' in candidate
 
+    # Explicit override (-tv) skips version comparison while keeping dict immutability.
+    mismatched_candidate = {'title': 'Doc', 'x-trestle-template-version': '0.0.1'}
+    assert (
+        MarkdownValidator.compare_keys(
+            template, mismatched_candidate, ['x-trestle-template-version'], check_template_version=False
+        )
+        is True
+    )
+    assert 'x-trestle-template-version' in mismatched_candidate
+
+    # Version comparison runs only at the top level, not on nested dicts.
+    nested_template = {
+        'title': 'Doc',
+        'x-trestle-template-version': '1.1.0',
+        'meta': {'x-trestle-template-version': '1.1.0', 'owner': 'a'},
+    }
+    nested_candidate = {
+        'title': 'Doc',
+        'x-trestle-template-version': '1.1.0',
+        'meta': {'x-trestle-template-version': '0.0.1', 'owner': 'b'},
+    }
+    assert MarkdownValidator.compare_keys(nested_template, nested_candidate, ['x-trestle-template-version']) is True
+
+    # Mixed-case template version header is compared case-insensitively.
+    mixed_template = {'title': 'Doc', 'X-Trestle-Template-Version': '1.1.0'}
+    mixed_mismatch = {'title': 'Doc', 'X-Trestle-Template-Version': '1.0.0'}
+    assert MarkdownValidator.compare_keys(mixed_template, mixed_mismatch, ['x-trestle-template-version']) is False
+    assert MarkdownValidator.compare_keys(mixed_template, candidate, ['x-trestle-template-version']) is True
+
+
+@pytest.mark.parametrize('instance_header', ['x-trestle-template-version: 0.0.1\n', ''])
+def test_author_validate_tv_override_allows_mismatched_and_missing_versions(
+    tmp_path: pathlib.Path, instance_header: str
+) -> None:
+    """Explicit -tv overrides version checks for author docs, headers, and folders."""
+    from trestle.core.commands.author.docs import Docs
+    from trestle.core.commands.author.folders import Folders
+    from trestle.core.commands.author.headers import Headers
+
+    root = tmp_path
+    (root / '.trestle').mkdir()
+    tmpl_dir = root / '.trestle' / 'author' / 'task' / '1.0.0'
+    tmpl_dir.mkdir(parents=True)
+    tmpl = tmpl_dir / 'template.md'
+    tmpl.write_text('---\ntitle: Sample\nx-trestle-template-version: 1.0.0\n---\n\n# Heading\n', encoding='utf-8')
+
+    md_dir = root / 'task'
+    md_dir.mkdir()
+    inst = md_dir / 'template.md'
+    inst.write_text(f'---\ntitle: Sample\n{instance_header}---\n\n# Heading\n', encoding='utf-8')
+
+    docs = Docs()
+    docs.task_name = 'task'
+    docs.template_dir = tmpl_dir
+    docs.template_name = 'template.md'
+    docs.trestle_root = root
+    assert docs._validate_dir('', md_dir, True, False, False, False, template_version='1.0.0') == 0
+
+    headers = Headers()
+    headers.task_name = 'task'
+    headers.template_dir = tmpl_dir
+    headers.trestle_root = root
+    assert headers._validate_dir(md_dir, False, False, [], '1.0.0', '') is True
+
+    folders = Folders()
+    folders.task_name = 'task'
+    folders.template_dir = tmpl_dir
+    folders.trestle_root = root
+    assert folders._measure_template_folder(md_dir, True, False, '', False, '1.0.0', '', False) is True
+
 
 @pytest.mark.parametrize(
     'template_path',

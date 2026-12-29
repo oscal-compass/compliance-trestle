@@ -236,7 +236,12 @@ class Headers(AuthorCommonCommand):
                     self._update_templates(all_versioned_templates, templates, instance_version)
 
                 # validate
-                md_api.load_validator_with_template(all_versioned_templates[instance_version]['md'], True, False)
+                md_api.load_validator_with_template(
+                    all_versioned_templates[instance_version]['md'],
+                    True,
+                    False,
+                    check_template_version=template_version == '',
+                )
                 status = md_api.validate_instance(instance_file)
                 if not status:
                     logger.info(f'INVALID: {self.rel_dir(instance_file)}')
