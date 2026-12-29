@@ -278,7 +278,6 @@ class URLSecurityValidator:
         """Parse and validate basic URL structure."""
         try:
             parsed = parse.urlparse(url)
-            _ = parsed.port  # raises ValueError if the port is not a number in range
         except Exception as e:
             raise TrestleError(f'Invalid URL format: {url}') from e
 
@@ -287,6 +286,12 @@ class URLSecurityValidator:
 
         if parsed.scheme not in ['https', 'sftp']:
             raise TrestleError(f'Only HTTPS or SFTP schemes are allowed for remote URLs, got: {parsed.scheme}')
+
+        try:
+            _ = parsed.port  # raises ValueError if the port is not a number in range
+        except ValueError:
+            # The URL and the parser's message are left out: either can hold part of a password.
+            raise TrestleError('Invalid URL format: port must be a number from 0 to 65535') from None
 
         return parsed
 
