@@ -86,3 +86,148 @@ def test_prune_interleaved_sorted_groups() -> None:
     pruned = next(Prune(import_, profile).process(iter([catalog])))
     assert pruned.groups is not None
     assert {g.id: [c.id for c in g.controls or ()] for g in pruned.groups} == {'g1': ['ac-1', 'zz-1'], 'g2': ['au-1']}
+
+
+def test_prune_preserves_source_catalog_control_and_group_order() -> None:
+    """Keep source catalog order for controls, groups, and ungrouped controls."""
+    expected_ac = ['ac-1', 'ac-2', 'ac-3', 'ac-7', 'ac-8', 'ac-14', 'ac-17', 'ac-18', 'ac-19', 'ac-20']
+    catalog = cat.Catalog(
+        uuid='11111111-1111-4111-8111-111111111111',
+        metadata=_metadata('Source Order Catalog'),
+        controls=[cat.Control(id='u-2', title='U2'), cat.Control(id='u-1', title='U1')],
+        groups=[
+            cat.Group2(id='sr', title='Supply Chain', controls=[cat.Control(id='sr-1', title='SR-1')]),
+            cat.Group2(
+                id='ac',
+                title='Access Control',
+                controls=[cat.Control(id=cid, title=cid.upper()) for cid in expected_ac],
+            ),
+        ],
+    )
+    import_ = prof.Import2(
+        href='catalog.json',
+        include_controls=[
+            prof.SelectControl(
+                with_ids=[
+                    'ac-20',
+                    'ac-2',
+                    'ac-14',
+                    'ac-1',
+                    'ac-3',
+                    'ac-7',
+                    'ac-8',
+                    'ac-17',
+                    'ac-18',
+                    'ac-19',
+                    'ac-2',
+                    'sr-1',
+                    'u-1',
+                    'u-2',
+                ]
+            )
+        ],
+    )
+    profile = prof.Profile(
+        uuid='22222222-2222-4222-8222-222222222222',
+        metadata=_metadata('Ordered Profile'),
+        imports=[import_],
+        merge=prof.Merge2(as_is=True),
+    )
+
+    pruned = next(Prune(import_, profile).process(iter([catalog])))
+    assert pruned.groups is not None
+    assert [g.id for g in pruned.groups] == ['sr', 'ac']
+    assert [c.id for c in pruned.groups[1].controls or ()] == expected_ac
+    assert [c.id for c in pruned.controls or ()] == ['u-2', 'u-1']
+
+
+def test_prune_keeps_child_nested_when_child_id_sorts_before_parent() -> None:
+    """Prevent child control promotion when child ID sorts lexicographically before parent ID."""
+    catalog = cat.Catalog(
+        uuid='11111111-1111-4111-8111-111111111111',
+        metadata=_metadata('Nested ID Order Catalog'),
+        groups=[
+            cat.Group2(
+                id='g1',
+                title='Group 1',
+                controls=[
+                    cat.Control(
+                        id='parent-b',
+                        title='Parent',
+                        controls=[
+                            cat.Control(id='child-c', title='Child C'),
+                            cat.Control(id='child-a', title='Child A'),
+                        ],
+                    )
+                ],
+            )
+        ],
+    )
+    import_ = prof.Import2(
+        href='catalog.json',
+        include_controls=[prof.SelectControl(with_ids=['child-a', 'parent-b'], with_child_controls='yes')],
+        exclude_controls=[prof.SelectControl(with_ids=['child-c'])],
+    )
+    profile = prof.Profile(
+        uuid='22222222-2222-4222-8222-222222222222', metadata=_metadata('Nested Profile'), imports=[import_]
+    )
+
+    pruned = next(Prune(import_, profile).process(iter([catalog])))
+    assert pruned.groups is not None
+    top_controls = pruned.groups[0].controls or []
+    assert [c.id for c in top_controls] == ['parent-b']
+    assert [c.id for c in top_controls[0].controls or ()] == ['child-a']
+
+
+def test_prune_missing_control_alongside_valid_control_raises() -> None:
+    """Still raise TrestleError when a profile mixes existing and nonexistent control IDs."""
+    catalog = cat.Catalog(
+        uuid='11111111-1111-4111-8111-111111111111',
+        metadata=_metadata('Base Catalog'),
+        controls=[cat.Control(id='ac-1', title='AC1'), cat.Control(id='ac-2', title='AC2')],
+    )
+    import_ = prof.Import2(href='catalog.json', include_controls=[prof.SelectControl(with_ids=['ac-99', 'ac-2'])])
+    profile = prof.Profile(
+        uuid='22222222-2222-4222-8222-222222222222', metadata=_metadata('Mixed Profile'), imports=[import_]
+    )
+
+    with pytest.raises(TrestleError, match='Profile titled "Mixed Profile" references control ac-99'):
+        next(Prune(import_, profile).process(iter([catalog])))
+
+
+def test_prune_preserves_enhancement_order_with_exclude() -> None:
+    """Preserve source enhancement ordering when child controls are excluded."""
+    catalog = cat.Catalog(
+        uuid='11111111-1111-4111-8111-111111111111',
+        metadata=_metadata('Exclusion Order Catalog'),
+        groups=[
+            cat.Group2(
+                id='ac',
+                title='Access Control',
+                controls=[
+                    cat.Control(
+                        id='ac-2',
+                        title='AC-2',
+                        controls=[
+                            cat.Control(id='ac-2.10', title='AC-2.10'),
+                            cat.Control(id='ac-2.2', title='AC-2.2'),
+                            cat.Control(id='ac-2.3', title='AC-2.3'),
+                        ],
+                    )
+                ],
+            )
+        ],
+    )
+    import_ = prof.Import2(
+        href='catalog.json',
+        include_controls=[prof.SelectControl(with_ids=['ac-2'], with_child_controls='yes')],
+        exclude_controls=[prof.SelectControl(with_ids=['ac-2.2'])],
+    )
+    profile = prof.Profile(
+        uuid='22222222-2222-4222-8222-222222222222', metadata=_metadata('Exclude Profile'), imports=[import_]
+    )
+
+    pruned = next(Prune(import_, profile).process(iter([catalog])))
+    assert pruned.groups is not None
+    ac_2 = (pruned.groups[0].controls or [])[0]
+    assert [c.id for c in ac_2.controls or ()] == ['ac-2.10', 'ac-2.3']
