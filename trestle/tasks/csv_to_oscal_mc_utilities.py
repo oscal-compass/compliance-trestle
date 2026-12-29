@@ -49,6 +49,9 @@ class HrefManager:
         try:
             catalog_path = Path(href)
             catalog = Catalog.oscal_read(catalog_path)
+            if catalog is None:
+                logger.info(f'cannot load catalog href: {href}')
+                return False
             catalog_interface = CatalogInterface(catalog)
             self._map_href_ci[href] = catalog_interface
             self._map_href_type[href] = 'catalog'
@@ -80,7 +83,7 @@ class HrefManager:
         rval = None
         if part.parts:
             for subpart in part.parts:
-                if 'smt' not in subpart.id:
+                if subpart.id is None or 'smt' not in subpart.id:
                     continue
                 if subpart.id == id_name:
                     rval = subpart
@@ -94,7 +97,7 @@ class HrefManager:
         rval = None
         if control.parts:
             for part in control.parts:
-                if 'smt' not in part.id:
+                if part.id is None or 'smt' not in part.id:
                     continue
                 if part.id == id_name:
                     rval = part
