@@ -2028,3 +2028,27 @@ class TestCredentialSecurity:
         assert isinstance(fetcher, HTTPSFetcher)
         assert fetcher._username == 'custom_user'
         assert fetcher._password == 'custom_pass'
+
+
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://example.com:abc/catalog.json',
+        'https://example.com:99999/catalog.json',
+        'sftp://user@example.com:abc/catalog.json',
+        'sftp://user:s3cret@example.com:abc/catalog.json',
+        'sftp://user:s3cret/word@example.com/catalog.json',
+    ],
+)
+def test_url_validator_rejects_invalid_port(url: str) -> None:
+    """Test that a bad port raises TrestleError without echoing any credentials."""
+    with pytest.raises(TrestleError, match='Invalid URL format: port') as err_info:
+        URLSecurityValidator().validate_url(url)
+    assert 's3cret' not in str(err_info.value)
+    assert err_info.value.__suppress_context__
+
+
+def test_get_fetcher_rejects_invalid_port(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test that a bad port surfaces as TrestleError from the fetcher factory."""
+    with pytest.raises(TrestleError, match='Invalid URL format: port'):
+        cache.FetcherFactory.get_fetcher(tmp_trestle_dir, 'https://example.com:abc/catalog.json')
