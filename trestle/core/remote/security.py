@@ -582,6 +582,8 @@ class PathSecurityValidator:
 
         This method provides defense-in-depth protection against arbitrary file access
         by validating both workspace boundaries and blocking known sensitive system files.
+        Paths are compared with separators normalized to forward slashes, so the denylist applies
+        identically on Windows and POSIX. The denylist is a best-effort safety net, not an exhaustive list.
 
         Args:
             workspace_root: The trestle workspace root directory
@@ -670,11 +672,12 @@ class PathSecurityValidator:
 
         # Check if the resolved path contains any sensitive patterns
         # Use both the original path and resolved path for checking
-        file_str = str(resolved_file).lower()
-        original_str = str(file_path).lower()
+        # Normalize separators to forward slashes so entries match regardless of platform (Windows uses backslashes)
+        file_str = str(resolved_file).replace('\\', '/').lower()
+        original_str = str(file_path).replace('\\', '/').lower()
 
         for sensitive in sensitive_paths:
-            sensitive_lower = sensitive.lower()
+            sensitive_lower = sensitive.replace('\\', '/').lower()
             # Check both original and resolved paths
             if sensitive_lower in file_str or sensitive_lower in original_str:
                 raise TrestleError(
