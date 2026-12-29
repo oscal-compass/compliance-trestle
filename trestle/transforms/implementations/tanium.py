@@ -22,7 +22,7 @@ import multiprocessing
 import os
 import traceback
 import uuid
-from typing import Any, Dict, List, Optional, Union, ValuesView
+from typing import Any, Dict, List, Optional, Tuple, Union, ValuesView
 
 from pydantic import AnyUrl
 
@@ -457,7 +457,7 @@ class TaniumOscalFactory:
             )
 
     # parallel process to process one chuck of entire data set
-    def _batch_observations(self, index: int) -> Dict[str, List[Observation]]:
+    def _batch_observations(self, index: int) -> Tuple[Dict[str, List[Observation]], Dict[str, Dict[str, Property]]]:
         """Derive batch of observations from RuleUse list."""
         observation_partial_map: Dict[str, List[Observation]] = {}
         # determine which chunk to process
@@ -484,7 +484,7 @@ class TaniumOscalFactory:
             if props:
                 observation.props = props
             observation_partial_map[subject_uuid] = observation_partial_map.get(subject_uuid, []) + [observation]
-        return observation_partial_map
+        return observation_partial_map, self._property_manager._map_common
 
     @property
     def _batch_workers(self) -> int:
@@ -496,21 +496,30 @@ class TaniumOscalFactory:
                 logger.debug(f'CPUs estimate: {cpus_estimate} available: {os.cpu_count()} selection: {self._cpus}')
         return self._cpus
 
+    def _merge_common_properties(self, common_map: Dict[str, Dict[str, Property]]) -> None:
+        """Merge worker-collected common properties into the parent property manager."""
+        for group, props in common_map.items():
+            target = self._property_manager._map_common.setdefault(group, {})
+            for key, prop in props.items():
+                target.setdefault(key, prop)
+
     def _derive_observations(self) -> None:
         """Derive observations from RuleUse list."""
         self._observation_map = {}
         if self._batch_workers == 1:
             # no need for multiprocessing
-            self._observation_map = self._batch_observations(0)
+            self._observation_map, common_map = self._batch_observations(0)
+            self._merge_common_properties(common_map)
         else:
             # use multiprocessing to perform observations creation in parallel
             # Use 'spawn' context to avoid fork() warnings in multi-threaded environments
             ctx = multiprocessing.get_context('spawn')
             with ctx.Pool(processes=self._batch_workers) as pool:
                 rval_list = pool.map(self._batch_observations, range(self._batch_workers))
-            # gather observations from the sundry batch workers
-            for partial_observation_map in rval_list:
+            # gather observations and common properties from the sundry batch workers
+            for partial_observation_map, common_map in rval_list:
                 self._observation_map = join_key_to_list_dicts(self._observation_map, partial_observation_map)
+                self._merge_common_properties(common_map)
 
     @property
     def components(self) -> List[SystemComponent]:
