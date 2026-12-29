@@ -39,10 +39,12 @@ class MarkdownValidator:
         validate_yaml_header: bool,
         validate_md_body: bool,
         governed_section: Optional[str] = None,
+        check_template_version: bool = True,
     ):
         """Initialize markdown validator."""
         self._validate_yaml_header = validate_yaml_header
         self._validate_md_body = validate_md_body
+        self._check_template_version = check_template_version
         self.governed_section = governed_section.strip(' ') if governed_section is not None else None
         self.template_header = template_header
         self.template_tree = template_tree
@@ -91,7 +93,12 @@ class MarkdownValidator:
             Whether or not the the candidate is valid against the template.
         """
         if self._validate_yaml_header:
-            headers_match = self.compare_keys(self.template_header, instance_header, self._ignore_headers)
+            headers_match = self.compare_keys(
+                self.template_header,
+                instance_header,
+                self._ignore_headers,
+                check_template_version=self._check_template_version,
+            )
 
             if not headers_match:
                 logger.info(f'YAML header mismatch between template {self.template_path} and instance {instance}')
@@ -148,7 +155,11 @@ class MarkdownValidator:
 
     @classmethod
     def compare_keys(
-        cls, template: Dict[str, Any], candidate: Dict[str, Any], ignore_fields: Optional[List[str]] = None
+        cls,
+        template: Dict[str, Any],
+        candidate: Dict[str, Any],
+        ignore_fields: Optional[List[str]] = None,
+        check_template_version: bool = True,
     ) -> bool:
         """
         Compare a template dictionary against a candidate as to whether key structure is maintained.
@@ -156,38 +167,45 @@ class MarkdownValidator:
         Args:
             template: Template dict which is used as a model of key-value pairs
             candidate: Candidate dictionary to be measured
+            ignore_fields: Header keys to ignore (case-insensitive)
+            check_template_version: Whether to compare x-trestle-template-version at the top level
         Returns:
             Whether or not the the candidate matches the template keys.
         """
         if ignore_fields is None:
             ignore_fields = []
-        for key in list(candidate.keys()):
-            if key.lower() in ignore_fields:
-                candidate.pop(key)
-        for key in list(template.keys()):
-            if key.lower() in ignore_fields:
-                template.pop(key)
-        template_version = cls.extract_template_version(template)
-        candidate_version = cls.extract_template_version(candidate)
-        if template_version != candidate_version:
-            logger.info(f'Versions of the template {template_version} and instance {candidate_version} are different')
-            return False
+        if check_template_version:
+            template_version = cls.extract_template_version(template)
+            candidate_version = cls.extract_template_version(candidate)
+            if template_version != candidate_version:
+                logger.info(
+                    f'Versions of the template {template_version} and instance {candidate_version} are different'
+                )
+                return False
 
-        if len(template.keys()) != len(candidate.keys()):
-            logger.info(f'Number of keys does not match in template {template} and instance {candidate}')
+        ignore_set = {field.lower() for field in ignore_fields}
+        filtered_template = {key: value for key, value in template.items() if key.lower() not in ignore_set}
+        filtered_candidate = {key: value for key, value in candidate.items() if key.lower() not in ignore_set}
+
+        if len(filtered_template.keys()) != len(filtered_candidate.keys()):
+            logger.info(
+                f'Number of keys does not match in template {filtered_template} and instance {filtered_candidate}'
+            )
             return False
-        for key in template.keys():
-            if key in candidate.keys():
-                if isinstance(template[key], dict):
-                    if isinstance(candidate[key], dict):
-                        status = cls.compare_keys(template[key], candidate[key], ignore_fields)
+        for key in filtered_template.keys():
+            if key in filtered_candidate.keys():
+                if isinstance(filtered_template[key], dict):
+                    if isinstance(filtered_candidate[key], dict):
+                        status = cls.compare_keys(
+                            filtered_template[key], filtered_candidate[key], ignore_fields, check_template_version=False
+                        )
                         if not status:
                             return status
                     else:
-                        logger.info(f'Value under {key} must be dictionary in candidate {candidate}')
+                        logger.info(f'Value under {key} must be dictionary in candidate {filtered_candidate}')
                         return False
             else:
-                logger.info(f'Key {key} is not in candidate {candidate}')
+                logger.info(f'Key {key} is not in candidate {filtered_candidate}')
                 return False
         return True
 
@@ -228,7 +246,7 @@ class MarkdownValidator:
 
         If no header is found then starting version(0.0.1) will be used by default
         """
-        if TEMPLATE_VERSION_HEADER not in header.keys():
-            return START_TEMPLATE_VERSION
-
-        return header[TEMPLATE_VERSION_HEADER]
+        for key, value in header.items():
+            if key.lower() == TEMPLATE_VERSION_HEADER:
+                return value
+        return START_TEMPLATE_VERSION

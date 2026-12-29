@@ -268,7 +268,11 @@ class Docs(AuthorCommonCommand):
                             f'Required template file: {self.rel_dir(template_file)} does not exist. Exiting.'
                         )
                     md_api.load_validator_with_template(
-                        template_file, validate_header, not validate_only_header, governed_heading
+                        template_file,
+                        validate_header,
+                        not validate_only_header,
+                        governed_heading,
+                        check_template_version=template_version == '',
                     )
                     if not md_api.validate_instance(item_path):
                         logger.info(f'INVALID: {self.rel_dir(item_path)}')

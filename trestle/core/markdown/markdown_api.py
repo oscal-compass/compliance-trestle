@@ -44,6 +44,7 @@ class MarkdownAPI:
         validate_md_body: bool,
         governed_section: Optional[str] = None,
         validate_template: bool = False,
+        check_template_version: bool = True,
     ) -> None:
         """Load and initialize markdown validator."""
         try:
@@ -65,6 +66,7 @@ class MarkdownAPI:
                 validate_yaml_header,
                 validate_md_body,
                 governed_section,
+                check_template_version=check_template_version,
             )
         except TrestleError as e:
             raise TrestleError(f'Error while loading markdown template {md_template_path}: {e}.')
