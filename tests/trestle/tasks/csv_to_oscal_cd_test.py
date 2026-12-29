@@ -1350,6 +1350,84 @@ def test_execute_add_property(tmp_path: pathlib.Path) -> None:
     assert component.props[6].value == 'add-fetcher-description'
 
 
+def test_modify_rule_props_user_class_and_last_rule_add_property(tmp_path: pathlib.Path) -> None:
+    """Ensure user props get their own class_, skip # comments, strip ns, and append on the last rule."""
+    from trestle.oscal.common import Property
+    from trestle.oscal.component import DefinedComponent
+
+    section = {
+        'title': 'test',
+        'version': '1.0',
+        'csv-file': str(tmp_path / 'in.csv'),
+        'output-dir': str(tmp_path),
+        'class.Risk_Adjustment': 'stale_risk_class',
+        'class.Custom_Col': 'expected_custom_class',
+    }
+    task = csv_to_oscal_cd.CsvToOscalComponentDefinition(section)
+    comp = DefinedComponent(
+        uuid='11111111-1111-4111-8111-111111111111',
+        type='software',
+        title='Comp',
+        description='Desc',
+        props=[
+            Property(name='Rule_Id', value='r1', remarks='rule_set_1'),
+            Property(name='Rule_Id', value='r2', remarks='rule_set_2'),
+        ],
+    )
+    values = {
+        'Rule_Id': 'r1',
+        'Namespace': '  https://example.com/ns  ',
+        'Custom_Col': 'custom_val',
+        'Unclassed_Col': 'unclassed_val',
+        '#Ignored_Comment': 'skip_me',
+    }
+
+    class _FakeCsvMgr:
+        def get_value(self, _key: tuple, name: str) -> str:
+            return values.get(name, '')
+
+        def get_parameter_column_names(self) -> list:
+            return []
+
+        def get_user_column_names(self) -> list:
+            return ['Custom_Col', 'Unclassed_Col', '#Ignored_Comment']
+
+    task._csv_mgr = _FakeCsvMgr()
+    task._cd_mgr = csv_to_oscal_cd._CdMgr(None, 'test', '2026-01-01T00:00:00+00:00', '1.0')
+
+    for rule_id in ('r1', 'r2'):
+        values['Rule_Id'] = rule_id
+        comp.props = task._modify_rule_props(comp, (rule_id,))
+
+    for rs in ('rule_set_1', 'rule_set_2'):
+        by_name = {p.name: p for p in comp.props if p.remarks == rs}
+        assert 'Custom_Col' in by_name
+        assert by_name['Custom_Col'].class_ == 'expected_custom_class'
+        assert str(by_name['Custom_Col'].ns) == 'https://example.com/ns'
+        assert 'Unclassed_Col' in by_name
+        assert by_name['Unclassed_Col'].class_ is None
+        assert '#Ignored_Comment' not in by_name
+
+
+def test_add_property_handles_single_empty_and_missing_ruleset() -> None:
+    """Ensure add_property handles single-rule, empty/None props, and missing rule_set safely."""
+    from trestle.oscal.common import Property
+    from trestle.oscal.component import DefinedComponent
+
+    cd_mgr = csv_to_oscal_cd._CdMgr(None, 'test', '2026-01-01T00:00:00+00:00', '1.0')
+    comp = DefinedComponent(
+        uuid='22222222-2222-4222-8222-222222222222', type='software', title='Comp', description='Desc', props=None
+    )
+    cd_mgr.add_property(comp, 'rule_set_1', 'Rule_Id', 'r1', 'https://example.com/ns', None)
+    cd_mgr.add_property(comp, 'rule_set_1', 'Custom_Col', 'v1', 'https://example.com/ns', 'c1')
+    cd_mgr.add_property(comp, 'missing_rs', 'Orphan', 'vo', 'https://example.com/ns', None)
+    assert [(p.remarks, p.name, p.value, p.class_) for p in comp.props] == [
+        ('rule_set_1', 'Rule_Id', 'r1', None),
+        ('rule_set_1', 'Custom_Col', 'v1', 'c1'),
+        ('missing_rs', 'Orphan', 'vo', None),
+    ]
+
+
 @set_cwd_unsafe(root_dir)
 def test_execute_with_risk_properties(tmp_path: pathlib.Path) -> None:
     """Test execute with risk properties."""
@@ -1485,9 +1563,12 @@ def test_execute_add_user_property(tmp_path: pathlib.Path) -> None:
     cd = ComponentDefinition.oscal_read(fp)
     # spot check
     component = cd.components[0]
-    assert len(component.props) == 71
+    assert len(component.props) == 72
     assert component.props[5].name == 'New_Column_Name'
     assert component.props[5].value == 'new-column-value-2'
+    assert component.props[-1].name == 'New_Column_Name'
+    assert component.props[-1].value == 'new-column-value-11'
+    assert component.props[-1].remarks == component.props[-2].remarks
 
 
 @set_cwd_unsafe(root_dir)

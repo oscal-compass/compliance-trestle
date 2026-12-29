@@ -773,7 +773,7 @@ class CsvToOscalComponentDefinition(TaskBase):
         """Modify rule props."""
         rule_id = self._csv_mgr.get_value(rule_key, RULE_ID)
         rule_set = _RuleSetHelper.get_rule_set(component.props, rule_id)
-        rule_ns = self._csv_mgr.get_value(rule_key, NAMESPACE)
+        rule_ns = self._get_namespace(rule_key)
         column_names = CsvColumn.get_filtered_required_column_names() + CsvColumn.get_filtered_optional_column_names()
         # req'd & optional props
         for column_name in column_names:
@@ -789,7 +789,10 @@ class CsvToOscalComponentDefinition(TaskBase):
         # user props
         column_names = self._csv_mgr.get_user_column_names()
         for column_name in column_names:
+            if column_name.startswith('#'):
+                continue
             column_value = self._csv_mgr.get_value(rule_key, column_name).strip()
+            class_ = self.get_class(column_name)
             self._cd_mgr.update_rule_definition(component, rule_set, column_name, column_value, rule_ns, class_)
         return component.props
 
@@ -1480,12 +1483,13 @@ class _CdMgr:
     ) -> None:
         """Add property."""
         prop_add = Property(name=name, value=value, ns=ns, class_=class_, remarks=rule_set)
-        last = 0
-        for index, prop in enumerate(component.props):
+        existing_props = component.props or []
+        last = len(existing_props)
+        for index, prop in enumerate(existing_props):
             if prop.remarks == rule_set:
                 last = index
         props = []
-        for index, prop in enumerate(component.props):
+        for index, prop in enumerate(existing_props):
             if prop_add:
                 if index > last:
                     props.append(prop_add)
@@ -1497,6 +1501,9 @@ class _CdMgr:
                         prop_add = None
                         logger.debug(f'add-prop (order): {rule_set} {name} {prop.value} ->> {value}')
             props.append(prop)
+        if prop_add:
+            props.append(prop_add)
+            logger.debug(f'add-prop (end): {rule_set} {name} ->> {value}')
         component.props = props
 
     def delete_property(self, component: DefinedComponent, rule_set: str, name: str) -> None:
