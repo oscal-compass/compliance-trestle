@@ -342,7 +342,8 @@ class TestLocalFilePathValidation:
             PathSecurityValidator.validate_local_file_path(workspace, cred_path, allow_outside_workspace=True)
 
     @pytest.mark.parametrize(
-        'cred_dir', ['.aws\\credentials', '.ssh\\id_rsa', '.kube\\config', '.gnupg\\secring.gpg', '.docker\\config.json']
+        'cred_dir',
+        ['.aws\\credentials', '.ssh\\id_rsa', '.kube\\config', '.gnupg\\secring.gpg', '.docker\\config.json'],
     )
     def test_validate_local_file_path_blocks_windows_style_credential_dirs(
         self, tmp_path: pathlib.Path, cred_dir: str
