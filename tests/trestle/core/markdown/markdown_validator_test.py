@@ -429,6 +429,23 @@ def test_instance_template_version(template_path: pathlib.Path, instance_path: p
     assert result == status
 
 
+def test_instance_template_version_header_validation_without_mutation() -> None:
+    """Header-only validation rejects mismatched template versions without mutating headers."""
+    base = TEST_DIR / 'data/author/versions/1.1.0'
+    md_api = MarkdownAPI()
+    md_api.load_validator_with_template(base / 'good_template.md', True, False)
+    assert md_api.validate_instance(base / 'bad_instance_mismatched_versions.md') is False
+    assert 'x-trestle-template-version' in md_api.validator.template_header
+    assert md_api.validate_instance(base / 'good_instance.md') is True
+    assert 'x-trestle-template-version' in md_api.validator.template_header
+
+    template = {'title': 'Doc', 'x-trestle-template-version': '1.1.0'}
+    candidate = {'title': 'Doc', 'x-trestle-template-version': '1.1.0'}
+    assert MarkdownValidator.compare_keys(template, candidate, ['x-trestle-template-version']) is True
+    assert 'x-trestle-template-version' in template
+    assert 'x-trestle-template-version' in candidate
+
+
 @pytest.mark.parametrize(
     'template_path',
     [

@@ -161,33 +161,33 @@ class MarkdownValidator:
         """
         if ignore_fields is None:
             ignore_fields = []
-        for key in list(candidate.keys()):
-            if key.lower() in ignore_fields:
-                candidate.pop(key)
-        for key in list(template.keys()):
-            if key.lower() in ignore_fields:
-                template.pop(key)
         template_version = cls.extract_template_version(template)
         candidate_version = cls.extract_template_version(candidate)
         if template_version != candidate_version:
             logger.info(f'Versions of the template {template_version} and instance {candidate_version} are different')
             return False
 
-        if len(template.keys()) != len(candidate.keys()):
-            logger.info(f'Number of keys does not match in template {template} and instance {candidate}')
+        ignore_set = {field.lower() for field in ignore_fields}
+        filtered_template = {key: value for key, value in template.items() if key.lower() not in ignore_set}
+        filtered_candidate = {key: value for key, value in candidate.items() if key.lower() not in ignore_set}
+
+        if len(filtered_template.keys()) != len(filtered_candidate.keys()):
+            logger.info(
+                f'Number of keys does not match in template {filtered_template} and instance {filtered_candidate}'
+            )
             return False
-        for key in template.keys():
-            if key in candidate.keys():
-                if isinstance(template[key], dict):
-                    if isinstance(candidate[key], dict):
-                        status = cls.compare_keys(template[key], candidate[key], ignore_fields)
+        for key in filtered_template.keys():
+            if key in filtered_candidate.keys():
+                if isinstance(filtered_template[key], dict):
+                    if isinstance(filtered_candidate[key], dict):
+                        status = cls.compare_keys(filtered_template[key], filtered_candidate[key], ignore_fields)
                         if not status:
                             return status
                     else:
-                        logger.info(f'Value under {key} must be dictionary in candidate {candidate}')
+                        logger.info(f'Value under {key} must be dictionary in candidate {filtered_candidate}')
                         return False
             else:
-                logger.info(f'Key {key} is not in candidate {candidate}')
+                logger.info(f'Key {key} is not in candidate {filtered_candidate}')
                 return False
         return True
 
