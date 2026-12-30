@@ -1159,6 +1159,84 @@ def test_ssp_filter_no_matching_controls(tmp_trestle_dir: pathlib.Path) -> None:
     assert filtered_path.read_bytes() == good_bytes
 
 
+def test_ssp_filter_combined_no_matching_controls(tmp_trestle_dir: pathlib.Path) -> None:
+    """Test ssp filter when status and origination each match alone but not together."""
+    test_utils.load_from_json(tmp_trestle_dir, 'simplified_nist_catalog', 'nist_cat', cat.Catalog)
+    test_utils.load_from_json(tmp_trestle_dir, 'simple_test_profile', 'simple_test_profile', prof.Profile)
+    test_utils.load_from_json(tmp_trestle_dir, 'leveraged_ssp', 'leveraged_ssp', ossp.SystemSecurityPlan)
+
+    ssp, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, 'leveraged_ssp', ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    for imp_req in ssp.control_implementation.implemented_requirements:
+        if imp_req.control_id == 'ac-1':
+            imp_req.props = [Property(name=const.CONTROL_ORIGINATION, value='inherited')]
+            break
+    ModelUtils.save_top_level_model(ssp, tmp_trestle_dir, 'leveraged_ssp', FileContentType.JSON)
+
+    filtered_name = 'filtered_ssp'
+    base_args = {
+        'trestle_root': tmp_trestle_dir,
+        'name': 'leveraged_ssp',
+        'profile': None,
+        'output': filtered_name,
+        'verbose': 0,
+        'regenerate': False,
+        'version': None,
+        'components': None,
+    }
+
+    assert (
+        SSPFilter()._run(argparse.Namespace(**base_args, implementation_status='planned', control_origination=None))
+        == 0
+    )
+    filtered_path = ModelUtils.get_model_path_for_name_and_class(
+        tmp_trestle_dir, filtered_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    out_ssp, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, filtered_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    assert [r.control_id for r in out_ssp.control_implementation.implemented_requirements] == ['ac-2.1']
+
+    assert (
+        SSPFilter()._run(argparse.Namespace(**base_args, implementation_status=None, control_origination='inherited'))
+        == 0
+    )
+    out_ssp, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, filtered_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    assert [r.control_id for r in out_ssp.control_implementation.implemented_requirements] == ['ac-1']
+    good_bytes = filtered_path.read_bytes()
+
+    with patch('trestle.core.commands.author.ssp.logger.warning') as mock_warning:
+        assert (
+            SSPFilter()._run(
+                argparse.Namespace(**base_args, implementation_status='planned', control_origination='inherited')
+            )
+            == 1
+        )
+        mock_warning.assert_called_once_with(
+            'No controls matched the specified control origination: inherited. The filtered ssp was not written out.'
+        )
+    assert filtered_path.read_bytes() == good_bytes
+
+    combined_match_name = 'filtered_combined'
+    assert (
+        SSPFilter()._run(
+            argparse.Namespace(
+                **{**base_args, 'output': combined_match_name},
+                implementation_status='implemented',
+                control_origination='inherited',
+            )
+        )
+        == 0
+    )
+    combined_ssp, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, combined_match_name, ossp.SystemSecurityPlan, FileContentType.JSON
+    )
+    assert [r.control_id for r in combined_ssp.control_implementation.implemented_requirements] == ['ac-1']
+
+
 def test_ssp_bad_control_id(tmp_trestle_dir: pathlib.Path) -> None:
     """Test ssp gen when profile has bad control id."""
     profile = prof.Profile.oscal_read(test_utils.JSON_TEST_DATA_PATH / 'profile_bad_control.json')
