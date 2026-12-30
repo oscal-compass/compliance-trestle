@@ -299,3 +299,41 @@ def test_resolve_parms_redos(tmp_path: pathlib.Path):
     elapsed = time.perf_counter() - t0
     assert rtext == payload
     assert elapsed < 1.0
+
+
+def test_content_manager_add_preserves_control_text_and_respects_hierarchy():
+    """Ensure ContentManager.add preserves Control Text in level=control and stops on first mismatch."""
+    cm = oscal_catalog_to_csv.ContentManager(None)
+    cm.add(['AC-1', 'Title A', '[Withdrawn]'])
+    cm.add(['AC-2', 'Title B', '[Withdrawn]'])
+    cm.add(['AC-3', 'Title B', 'Same text'])
+    cm.add(['AC-4', 'Title C', 'Same text'])
+    assert cm.rows == [
+        ['AC-1', 'Title A', '[Withdrawn]'],
+        ['AC-2', 'Title B', '[Withdrawn]'],
+        ['AC-3', 'Title B', 'Same text'],
+        ['AC-4', 'Title C', 'Same text'],
+    ]
+
+    cm_stmt = oscal_catalog_to_csv.ContentManager(None)
+    row1 = ['AC-1', 'Title A', 'AC-1(a)', 'Same body']
+    cm_stmt.add(row1)
+    # Mutating caller's list after add must not corrupt row_template.
+    row1[0] = 'MUTATED'
+    cm_stmt.add(['AC-1', 'Title A', 'AC-1(b)', 'Same body'])
+    cm_stmt.add(['AC-1', 'Title A', 'AC-1(b)', 'Same body'])
+    cm_stmt.add(['AC-1', 'Title B', 'AC-1(b)', 'Same body'])
+    cm_stmt.add(['AC-2', 'Title B', 'AC-1(b)', 'Same body'])
+    assert cm_stmt.rows == [
+        ['AC-1', 'Title A', 'AC-1(a)', 'Same body'],
+        [None, None, 'AC-1(b)', 'Same body'],
+        [None, None, None, 'Same body'],
+        [None, 'Title B', 'AC-1(b)', 'Same body'],
+        ['AC-2', 'Title B', 'AC-1(b)', 'Same body'],
+    ]
+
+    cm_short = oscal_catalog_to_csv.ContentManager(None)
+    cm_short.add([])
+    cm_short.add(['only'])
+    cm_short.add(['only'])
+    assert cm_short.rows == [[], ['only'], ['only']]
