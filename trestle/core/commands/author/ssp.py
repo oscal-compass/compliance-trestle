@@ -945,6 +945,13 @@ class SSPFilter(AuthorCommonCommand):
                 if imp_req.by_components is not None or imp_req.statements is not None:
                     new_imp_reqs.append(imp_req)
 
+            if not new_imp_reqs:
+                logger.warning(
+                    f'No controls matched the specified implementation status: {", ".join(implementation_status)}.'
+                    ' The filtered ssp was not written out.'
+                )
+                return CmdReturnCodes.COMMAND_ERROR.value
+
             ssp.control_implementation.implemented_requirements = new_imp_reqs
 
         # filter implemented requirements by control origination property.
@@ -960,6 +967,13 @@ class SSPFilter(AuthorCommonCommand):
                             new_imp_reqs.append(imp_requirement)
                             # only add the imp requirement one time
                             break
+
+            if not new_imp_reqs:
+                logger.warning(
+                    f'No controls matched the specified control origination: {", ".join(control_origination)}.'
+                    ' The filtered ssp was not written out.'
+                )
+                return CmdReturnCodes.COMMAND_ERROR.value
 
             ssp.control_implementation.implemented_requirements = new_imp_reqs
 
