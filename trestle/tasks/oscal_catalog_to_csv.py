@@ -291,11 +291,15 @@ class ContentManager:
         n_row = copy.copy(row)
         t_row = self.row_template
         if t_row:
-            for index in range(3):
+            # Never blank the last column (text); blank a key column only if all preceding ones match.
+            dedup_cols = max(0, min(3, len(n_row) - 1, len(t_row) - 1))
+            for index in range(dedup_cols):
                 if n_row[index] == t_row[index]:
                     n_row[index] = None
+                else:
+                    break
         self.rows.append(n_row)
-        self.row_template = row
+        self.row_template = copy.copy(row)
 
     def get_content(self, level: str) -> List:
         """Get content."""
