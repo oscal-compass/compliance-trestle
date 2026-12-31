@@ -40,6 +40,7 @@ from trestle.common.list_utils import (
     deep_set,
     none_if_empty,
 )
+from trestle.core.catalog.catalog_interface import CatalogInterface
 from trestle.common.load_validate import load_validate_model_name
 from trestle.common.model_utils import ModelUtils
 from trestle.core.catalog.catalog_api import CatalogAPI
@@ -386,6 +387,25 @@ class ProfileAssemble(AuthorCommonCommand):
         # keep track if any changes were made
         catalog_api = CatalogAPI(catalog=catalog, context=context)
         found_alters, param_dict, param_map = catalog_api.read_additional_content_from_md(label_as_key=True)
+
+        valid_control_ids = set(CatalogInterface.get_control_ids_from_catalog(catalog))
+        stale_control_ids = sorted(
+            {alter.control_id for alter in found_alters if alter.control_id not in valid_control_ids}
+        )
+        if stale_control_ids:
+            logger.warning(
+                'Skipping markdown for controls not in the resolved profile imports: %s', ', '.join(stale_control_ids)
+            )
+
+        found_alters = [alter for alter in found_alters if alter.control_id in valid_control_ids]
+        stale_param_ids = {
+            param_id for param_id, control_id in param_map.items() if control_id not in valid_control_ids
+        }
+        if stale_param_ids:
+            param_dict = {param_id: value for param_id, value in param_dict.items() if param_id not in stale_param_ids}
+            param_map = {
+                param_id: control_id for param_id, control_id in param_map.items() if param_id not in stale_param_ids
+            }
 
         if allowed_sections is not None:
             for bad_part in [

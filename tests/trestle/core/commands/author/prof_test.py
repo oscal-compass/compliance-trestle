@@ -787,6 +787,42 @@ More evidence
     _check_multi_section(part=catalog.groups[0].controls[0].parts[4])
 
 
+def test_profile_assemble_skips_stale_control_markdown(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
+    """Test stale control markdown is excluded after controls are removed from profile imports."""
+    _, _, profile_path, markdown_path = setup_profile_generate(tmp_trestle_dir, 'simple_test_profile.json')
+    sections = {'guidance': 'Guidance'}
+
+    profile_generate = ProfileGenerate()
+    assert (
+        profile_generate.generate_markdown(tmp_trestle_dir, profile_path, markdown_path, {}, False, sections, []) == 0
+    )
+
+    profile, _ = ModelUtils.load_model_for_class(tmp_trestle_dir, prof_name, prof.Profile, FileContentType.JSON)
+    profile.imports[0].include_controls[0].with_ids = ['ac-1']
+    ModelUtils.save_top_level_model(profile, tmp_trestle_dir, prof_name, FileContentType.JSON)
+
+    assert (
+        profile_generate.generate_markdown(tmp_trestle_dir, profile_path, markdown_path, {}, False, sections, []) == 0
+    )
+
+    ac2_path = markdown_path / 'ac/ac-2.md'
+    assert ac2_path.exists()
+    assert file_utils.insert_text_in_file(ac2_path, None, '\n## Control Guidance\n\nStale ac-2 guidance.\n')
+
+    assert (
+        ProfileAssemble.assemble_profile(
+            tmp_trestle_dir, prof_name, md_name, prof_name, False, False, None, sections, [], None
+        )
+        == 0
+    )
+
+    assembled_profile, _ = ModelUtils.load_model_for_class(
+        tmp_trestle_dir, prof_name, prof.Profile, FileContentType.JSON
+    )
+    alter_control_ids = {alter.control_id for alter in (assembled_profile.modify.alters or [])}
+    assert 'ac-2' not in alter_control_ids
+
+
 def test_adding_removing_sections(tmp_trestle_dir: pathlib.Path, monkeypatch: MonkeyPatch) -> None:
     """Test the profile generate and assemble in cycles, with incremental changes."""
 
